@@ -6,9 +6,15 @@ Buildings and heights are inferred. The scenery remains a prototype with simplif
 
 ![Actual Key West gameplay](docs/screenshots/keywest-overview.png)
 
+## Explore the neighborhoods
+
+The current source build adds 258 modeled street fronts and new wall, window and roof finishes across the island. Open **VisitNeighborhoods.cmd** in the built Windows folder to start on Fleming Street. Use **V** or **Xbox D-pad Right** to visit the other neighborhoods. [Matched game screenshots, street references and build instructions](docs/KEY_WEST_STREETS.md)
+
+![Earlier and updated Greene Street storefront in the game](docs/screenshots/november-streets-lower-duval.jpg)
+
 ## Old Town landmarks and pedestrians
 
-The current Windows source build adds eleven individually modeled places and walking pedestrians on five downtown streets and the Mallory Square waterfront. Fly the existing approach, or press **V / Xbox D-pad Right** to visit the storefronts and landmarks up close. In the newly packaged Windows folder, **VisitKeyWest.cmd** starts at street level. [Locations, screenshots, controls and build instructions](docs/OLD_TOWN_PLACES.md)
+The landmark edition introduced eleven individually modeled places and walking pedestrians on five downtown streets and the Mallory Square waterfront. Fly the existing approach, or press **V / Xbox D-pad Right** to visit the storefronts and landmarks up close. In the newly packaged Windows folder, **VisitKeyWest.cmd** starts at street level. [Locations, screenshots, controls and build instructions](docs/OLD_TOWN_PLACES.md)
 
 ![Walking pedestrians outside the Greene Street shops](docs/screenshots/places-greene-street.jpg)
 

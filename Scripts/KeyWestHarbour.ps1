@@ -134,6 +134,8 @@ and vessels are modeled interpretations. Ordinary play requires no network servi
             Copy-Item -LiteralPath (Join-Path $root 'docs/OLD_TOWN_PLAY.txt') -Destination (Join-Path $windows 'README.txt') -Force
             @('@echo off',('"%~dp0Aeronaut.exe" '+$map+' -AeronautManualFlight -OldTownScenery -dx11 -windowed -ResX=1280 -ResY=720 -AeronautPreset=Quality')) |
                 Set-Content -LiteralPath (Join-Path $windows 'VisitKeyWest.cmd') -Encoding ascii
+            @('@echo off',('"%~dp0Aeronaut.exe" '+$map+' -AeronautManualFlight -OldTownPlace="Fleming Street" -dx11 -windowed -ResX=1280 -ResY=720 -AeronautPreset=Quality')) |
+                Set-Content -LiteralPath (Join-Path $windows 'VisitNeighborhoods.cmd') -Encoding ascii
         }
     }
     return

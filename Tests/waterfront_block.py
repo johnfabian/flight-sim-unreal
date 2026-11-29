@@ -67,6 +67,23 @@ class WaterfrontBuildings(unittest.TestCase):
         at_pier=f.point(.14,1,b['ground_m']+1.47)
         self.assertAlmostEqual(nearest(self.faces['CustomHouse'],at_pier,inward),1,places=3)
 
+    def test_redecorating_a_street_preserves_complete_coping_and_eaves(self):
+        from collections import Counter
+        from KeyWestArchitecture import _model, _roof_edges, _Safety
+        for roof in ('flat','gable'):
+            building=dict(id='test/road-front',outer=[(4,4),(20,4),(20,14),(4,14)],
+                          holes=[],kind='house',zone='old_town',roof_shape=roof,
+                          ground_m=2.,height_m=5.7,source_tags={})
+            scene=dict(buildings=[building],land_polygons=[dict(outer=[(-50,-50),(50,-50),(50,50),(-50,50)])])
+            row=dict(feature=building['id'],q=(4,4),r=(20,4))
+            removable=block.old_detail_faces(scene,frontages=[row])['KWD_Architecture_Np000_Ep000']
+            edges=_Geometry()
+            _roof_edges(edges,_model(building),_Safety(scene),0,Counter())
+            self.assertTrue(removable)
+            self.assertTrue(edges.faces)
+            for points,slot,_ in edges.faces:
+                self.assertNotIn((block.face_key(points),slot),removable,roof)
+
     def test_courtyard_roof_hole_and_tower_elevation(self):
         hole=self.sources['OpalCourtyard']['holes'][0]
         x,y=block.center(hole)

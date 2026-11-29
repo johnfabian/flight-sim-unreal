@@ -12,7 +12,7 @@ import struct
 
 from GenerateKeyWest import clean_ring, split_polygon
 from KeyWestArchitecture import (_Facade, _Geometry, _Safety, _area, _details,
-                                _edges, _model, _point_distance)
+                                _edges, _model, _point_distance, _roof_edges)
 from KeyWestRoofscape import (_custom_house, _facades, _hood, _quad, _roof_element)
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -463,22 +463,36 @@ def face_key(points):
     return corners[start:]+corners[:start]
 
 
-def old_detail_faces(scene, additional_ids=()):
+def old_detail_faces(scene, additional_ids=(), frontages=()):
     """Original cosmetic faces for just the new footprints, grouped by old tile."""
     selected=SELECTED_IDS.union(additional_ids)
+    street_walls={row['feature']:row for row in frontages}
     safety=_Safety(scene)
     by_tile=defaultdict(Counter)
-    def remember(b,prefix,size,g):
+    def remember(b,prefix,size,faces):
         tile=tile_for(b,size)
         ox,oy=(v*size for v in tile)
         keys=by_tile[tile_name(prefix,tile)]
-        for points,mat,_ in g.faces:
+        for points,mat,_ in faces:
+            if b['id'] in street_walls:
+                from KeyWestStreetFrontages import on_frontage
+                if not on_frontage(points,street_walls[b['id']]):
+                    continue
             keys[face_key([(x-ox,y-oy,z) for x,y,z in points]),mat]+=1
     for i,b in enumerate(scene['buildings']):
-        if b['id'] not in selected: continue
+        if b['id'] not in selected and b['id'] not in street_walls: continue
         model=_model(b)
         g,_,_=_details(b,model,safety,i)
-        remember(b,'KWD_Architecture_',256,g)
+        faces=g.faces
+        if b['id'] in street_walls:
+            # _details begins with complete roof-edge assemblies. Keep their
+            # returns and outward faces together even if part is on this wall.
+            roof=_Geometry()
+            _roof_edges(roof,model,safety,i,Counter())
+            if faces[:len(roof.faces)]!=roof.faces:
+                raise ValueError('Roof geometry ordering changed for '+b['id'])
+            faces=faces[len(roof.faces):]
+        remember(b,'KWD_Architecture_',256,faces)
         if FEATURES.get(b['id'])=='CustomHouse' or model['area']<36: continue
         # Original roofscape build can skip the building by region, type or hash;
         # unmatched candidates are left alone in the source mesh.
@@ -490,9 +504,9 @@ def old_detail_faces(scene, additional_ids=()):
         _facades(g,model,key,safety,i,commercial)
         broad=not model['pitched'] and model['area']>280
         pitched=model['pitched'] and model['area']>=68 and b.get('zone')=='old_town'
-        if (pitched and key%3!=1) or (broad and (commercial or key%3==0)):
+        if b['id'] not in street_walls and ((pitched and key%3!=1) or (broad and (commercial or key%3==0))):
             _roof_element(g,model,key,broad)
-        remember(b,'KWD_Roofscape_',512,g)
+        remember(b,'KWD_Roofscape_',512,g.faces)
     return by_tile
 
 
@@ -519,10 +533,10 @@ def filtered_shells(scene,Batch,export,additional_ids=()):
     return emitted
 
 
-def filtered_overlays(scene,Batch,export,additional_ids=()):
+def filtered_overlays(scene,Batch,export,additional_ids=(),frontages=()):
     """Keep the exact neighboring geometry and per-corner tints from saved art."""
     import bpy
-    by_tile=old_detail_faces(scene,additional_ids)
+    by_tile=old_detail_faces(scene,additional_ids,frontages)
     counts={}
     for folder,prefix,size in [('KeyWestDetail','KWD_Architecture_',256),('KeyWestHarbour','KWD_Roofscape_',512)]:
         names=[name for name,keys in by_tile.items() if keys and name.startswith(prefix)]

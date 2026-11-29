@@ -34,7 +34,7 @@ The landmark cameras hold the aircraft in place. Pedestrians continue walking, s
 
 ## Art and geography
 
-The buildings and people are original Blender models. The artists used mapped footprints and public records to place the architecture. Roof heights, small facade details, colors, planting and walking routes are interpretations. The model concentrates detail around the named places. Distant blocks still use the earlier city scenery.
+The buildings and people are original Blender models. The artists used mapped footprints and public records to place the architecture. Roof heights, small facade details, colors, planting and walking routes are interpretations. The landmark edition concentrates detail around the named places. The neighborhood edition adds 258 detailed street fronts and updated building finishes across the island. [Neighborhood views and sources](KEY_WEST_STREETS.md)
 
 The two historic homes use historic building surveys. The parcel and garden references informed the garden boundaries, brick paths, tropical beds and fences. [Audubon House survey](https://www.loc.gov/item/fl0137/) · [Oldest House survey](https://www.loc.gov/item/fl0153/) · [Audubon gardens](https://audubonhouse.org/about/gardens/) · [Oldest House garden](https://www.oirf.org/tom-majors-garden)
 

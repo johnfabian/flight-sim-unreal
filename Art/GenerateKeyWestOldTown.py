@@ -16,6 +16,7 @@ import KeyWestChurch as church
 import KeyWestTrumanHouse as truman
 import KeyWestPortPlaces as port
 import KeyWestPedestrians as people
+import KeyWestStreetFrontages as streets
 
 
 def generate():
@@ -37,14 +38,15 @@ def generate():
         port_models = port.build(scene,Batch,export) if not pilot else []
         crowd_models = people.build(Batch,export) if not pilot else {}
         removed = set(selected).union(*(site.SELECTED_IDS for site in historic_sites))
+        neighborhoods=streets.build(scene,grounds,Batch,export) if not pilot else dict(frontages=[],views=[])
         shells = waterfront.filtered_shells(scene,Batch,export,additional_ids=removed)
-        overlays = waterfront.filtered_overlays(scene,Batch,export,additional_ids=removed)
+        overlays = waterfront.filtered_overlays(scene,Batch,export,additional_ids=removed,frontages=neighborhoods['frontages'])
         landmark = museum.build(scene,Batch,export) if not pilot else {}
         dock_data = {}
         if not (pilot or blocks_only):
             import KeyWestOldTownDocks as docks
             dock_data = docks.build(scene,Batch,export)
-        return dict(buildings=architecture,houses=house_models,port=port_models,crowd_models=crowd_models,museum=landmark,street=grounds,pilot=pilot,blocks_only=blocks_only,docks=dock_data,filtered_tiles=shells,
+        return dict(buildings=architecture,houses=house_models,port=port_models,crowd_models=crowd_models,museum=landmark,street=grounds,neighborhoods=neighborhoods,pilot=pilot,blocks_only=blocks_only,docks=dock_data,filtered_tiles=shells,
                     removed_overlay_faces=overlays)
 
     out = ROOT/'Art/KeyWestOldTown/Exports'

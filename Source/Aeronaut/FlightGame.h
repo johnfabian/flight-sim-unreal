@@ -80,6 +80,7 @@ private:
     FTransform FlightCameraBeforePlaces;
     float FlightFovBeforePlaces=68.f;
     void BrowsePlace(int32 Direction);
+    void ShowPlace(int32 Index);
     void LeavePlaces();
     double BenchmarkClock=0;
     double BenchmarkLastWall=0;

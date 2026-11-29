@@ -6,7 +6,15 @@ Buildings and heights are inferred. The scenery remains a prototype with simplif
 
 ![Actual Key West gameplay](docs/screenshots/keywest-overview.png)
 
-## Play on Windows
+## Old Town approach on main
+
+Fly in over the Custom House toward Duval Street. The museum has a recessed gallery and a modeled porch roof, and the nearby courtyards have broad shade trees. In manual flight the Xbox right stick lets you look out the side window or orbit the plane. Click the stick to recenter. Small movements of the left stick give finer control over a shallow bank.
+
+The latest Old Town edition builds from source on Windows using the published editor assets. After packaging, open `Builds/KeyWestOldTown/Windows/PlayKeyWest.cmd`. [Build instructions, matched screenshots and Xbox controls](docs/OLD_TOWN_APPROACH.md)
+
+![Looking toward the Custom House from the Sandpiper at 16 seconds](docs/screenshots/old-town-museum-flight.jpg)
+
+## Play the v0.2 Key West Detail preview on Windows
 
 Unreal Engine, Blender and a compiler are unnecessary for the packaged game.
 
@@ -22,7 +30,7 @@ If Windows reports a missing Microsoft C++ runtime, install the included `Engine
 
 ![Aircraft and airfield](docs/screenshots/keywest-aircraft.png)
 
-## Controls
+## Controls in the v0.2 preview
 
 | Keyboard / Xbox controller | Action |
 | --- | --- |

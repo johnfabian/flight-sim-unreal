@@ -26,7 +26,7 @@ MATERIALS={
 # Name, surveyed frontage edge(s), eave height, roof type, roof finish,
 # wall paint, fabric/trim color, storefront wording. Indices follow CCW OSM.
 PROFILES={
-  878225346:('GreenePastry',(1,),4.25,'hip',(.33,.36,.36),(.51,.34,.18),(.03,.12,.085),'PASTRY'),
+  878225346:('GreenePastry',(1,),4.25,'hip',(.33,.36,.36),(.51,.34,.18),(.03,.12,.085),'THE BAKLAVA'),
   878225347:('GreeneTrading',(2,),4.85,'gable',(.29,.32,.32),(.18,.26,.21),(.065,.038,.018),'TRADING'),
   878225348:('GreeneCornerStore',(3,4),4.20,'hip',(.28,.34,.32),(.47,.40,.30),(.23,.12,.07),'MARKET'),
   878225349:('FitzpatrickWorkshop',(3,7),4.55,'double',(.32,.34,.32),(.37,.41,.43),(.24,.30,.28),'STUDIO'),
@@ -51,6 +51,19 @@ REFERENCES={
    'historic_fabric':'https://cityofkeywest-fl.gov/DocumentCenter/View/1551/HARC-Guidelines-PDF',
 }
 
+# The survey and owners establish the identities. Signs use original type,
+# and the surfaces and furnishings are modeled by hand. No photos are shipped.
+PLACES={
+    878225346:('The Baklava','411 Greene Street',
+               'https://visitfloridakeys.com/business-directory/the-baklava',
+               'Tourism directory and cached shop point. Shop windows, bakery cases and canopy are interpreted.'),
+    495332222:('Smallest Bar','124 Duval Street','https://smallestbar.com/',
+               'Operator describes a 72-square-foot bar. Their photo shows the dark counter, open entrance, overhead sign and painted sidewalls. The opening is positioned by the mapped bar point.'),
+    495332224:('Amigos Tortilla Bar','425 Greene Street','https://amigostortillabar.com/',
+               'Address and street-facing counter seating follow the operator. NAIP shows the red canopy; roof hardware, bay spacing and furnishings are interpreted.'),
+    0:('Kino Sandals','107 Fitzpatrick Street','https://kinosandals.com/pages/about-us',
+       'The operator identifies its sandal workshop at Kino Plaza. The roof and courtyard are traced in NAIP. Covered work bays, tools and finishes are interpretations.'),
+}
 
 def _clean(poly):
     return [p for i,p in enumerate(poly) if math.dist(p,poly[i-1])>.0001]
@@ -138,6 +151,7 @@ LETTERS={
  'E':[[(1,1),(0,1),(0,0),(1,0)],[(0,.52),(.80,.52)]],
  'F':[[(1,1),(0,1),(0,0)],[(0,.53),(.78,.53)]],
  'G':[[(1,.83),(.72,1),(.29,.97),(.05,.74),(.04,.28),(.25,.04),(.72,0),(.97,.19),(.97,.48),(.55,.48)]],
+ 'H':[[(0,0),(0,1)],[(1,0),(1,1)],[(0,.50),(1,.50)]],
  'I':[[(.12,1),(.88,1)],[(.5,1),(.5,0)],[(.12,0),(.88,0)]],
  'K':[[(0,0),(0,1)],[(.95,1),(0,.44)],[(.35,.61),(1,0)]],
  'L':[[(0,1),(0,0),(1,0)]], 'M':[[(0,0),(0,1),(.5,.4),(1,1),(1,0)]],
@@ -146,12 +160,13 @@ LETTERS={
  'R':[[(0,0),(0,1),(.65,1),(.94,.82),(.92,.59),(.66,.48),(0,.48)],[(.49,.48),(1,0)]],
  'S':[[(.95,.86),(.72,1),(.26,.98),(.05,.80),(.1,.62),(.86,.38),(.95,.19),(.75,.02),(.27,0),(.04,.13)]],
  'T':[[(0,1),(1,1)],[(.5,1),(.5,0)]], 'U':[[(.02,1),(.02,.24),(.24,.04),(.70,0),(.96,.23),(.96,1)]],
+ 'V':[[(0,1),(.5,0),(1,1)]], ' ':[],
  'Y':[[(0,1),(.50,.54),(1,1)],[(.5,.54),(.5,0)]],
 }
 
 
-def _sign(f,x,z,d,word,width,paint):
-    h=min(.34,width/(len(word)*.96))
+def _sign(f,x,z,d,word,width,paint,max_height=.34):
+    h=min(max_height,width/(len(word)*.96))
     board_w=h*(len(word)*.90+.45)
     f.box(x,d-.025,z,board_w,.14,h+.28,WOOD,paint)
     for i,ch in enumerate(word):
@@ -294,6 +309,160 @@ def _awning(f,l,r,top,reach,accent):
         f.face([(a,-reach,top),(a,-.04,top-.40),(b,-.04,top-.40),(b,-reach,top)],CANVAS,color)
         _quad(f,a,b,-.04,top-.56,top-.40,CANVAS,color)
 
+def _projecting_canopy(f,l,r,depth,top,drop,material,palette,band=2.3):
+    """Outward sloping weather roof, including a front hem and end returns."""
+    strips=max(1,round((r-l)/band))
+    for i in range(strips):
+        a=l+(r-l)*i/strips
+        b=l+(r-l)*(i+1)/strips
+        color=palette[i%len(palette)]
+        f.face([(a,0,top),(b,0,top),(b,depth,top-drop),(a,depth,top-drop)][::-1],
+               material,color)
+        _quad(f,a,b,depth,top-drop-.17,top-drop,material,color)
+    for side,t in enumerate((l,r)):
+        triangle=[(t,0,top),(t,depth,top-drop),(t,0,top-drop)]
+        f.face(triangle if side else triangle[::-1],material,palette[0])
+
+
+def _bottle_shelf(f,t,d,z,width):
+    f.box(t,d,z,width,.32,.085,WOOD,(.24,.12,.052))
+    colors=((.075,.16,.073),(.42,.24,.088),(.12,.18,.19),(.37,.33,.25))
+    for i in range(7):
+        x=t+width*((i+.5)/7-.5)*.91
+        h=.16+.037*(i%3)
+        tint=colors[i%len(colors)]
+        f.box(x,d,z+.045+h/2,.084,.079,h,GLASS,tint)
+        f.box(x,d,z+.080+h,.039,.042,.083,IRON,tint)
+
+
+def _open_room(f,l,r,depth,base,top,wall,paint,floor):
+    mid=(r+l)/2
+    width=r-l
+    height=top-base
+    f.box(mid,-depth,base+height/2,width,.095,height,wall,paint)
+    for edge in (l,r):
+        f.box(edge,-depth/2,base+height/2,.09,depth,height,wall,paint)
+    f.box(mid,-depth/2,base+.045,width,depth,.09,STONE,floor)
+    f.box(mid,-depth/2,top,width,depth,.11,WOOD,(.30,.23,.16))
+
+
+def _smallest_bar(f,z,height,paint):
+    # The feature point sits at the south end of this shared frontage. Give
+    # only the six-foot slot to the bar; the adjoining business has its own door.
+    width=1.8288
+    depth=3.6576
+    r=f.length-.29
+    l=r-width
+    mid=(l+r)/2
+    top=z+2.73
+    sage=(.29,.43,.32)
+    _quad(f,0,l,0,z,z+height,WOOD,paint)
+    _quad(f,r,f.length,0,z,z+height,WOOD,paint)
+    _quad(f,l,r,0,top,z+height,WOOD,paint)
+    _open_room(f,l,r,depth,z,top,WOOD,(.34,.34,.23),(.35,.34,.26))
+    # Original broad horizontal mural of sea, mangroves and a sunset. It
+    # runs on the bar walls inside the aperture, clear of the sidewalk.
+    for x in (l+.048,r-.048):
+        rings=(-0.05,-.9,-1.7,-2.6,-depth+.10)
+        def stripe(lower,upper,color):
+            for i,(a,b) in enumerate(zip(rings,rings[1:])):
+                points=[(x,a,z+lower[i]),(x,b,z+lower[i+1]),
+                        (x,b,z+upper[i+1]),(x,a,z+upper[i])]
+                f.face(points if x<mid else points[::-1],WOOD,color)
+        water=[.89,.92,.90,.95,.94]
+        ridge=[1.07,1.19,1.08,1.18,1.09]
+        stripe([.10]*5,water,(.095,.32,.33))
+        stripe(water,ridge,(.083,.21,.104))
+        stripe(ridge,[1.52]*5,(.58,.28,.13))
+        stripe([1.52]*5,[2.58]*5,(.20,.30,.50))
+    f.box(mid,-1.82,z+.55,width-.12,.60,.94,WOOD,(.036,.075,.061))
+    f.box(mid,-1.82,z+1.05,width-.09,.68,.10,WOOD,(.35,.17,.068))
+    for shelf in (1.17,1.65,2.12):_bottle_shelf(f,mid,-depth+.20,z+shelf,width-.25)
+    for x in (l,r):
+        f.box(x,.056,z+1.42,.12,.18,2.81,WOOD,sage)
+        f.box(x,-.22,z+2.53,.10,.07,.31,IRON,(.16,.14,.10))
+    _sign(f,mid,z+2.60,-.21,'SMALLEST BAR',width-.16,(.09,.105,.073))
+    _projecting_canopy(f,l-.17,r+.14,.73,z+3.23,.19,CANVAS,[(.67,.45,.13)])
+    _portal(f,l*.30,z+.08,.04,2.23,(.19,.31,.25))
+    window(f,l*.73,z+.64,min(1.59,l*.30),1.40)
+    _projecting_canopy(f,.16,l-.17,.95,z+3.02,.36,CANVAS,[(.17,.28,.23),(.57,.56,.42)],.40)
+    f.box(l/2,.015,z+height-.38,l,.20,.20,WOOD,sage)
+    return True
+
+
+def _amigos(f,z,height,paint):
+    # Open counter bays face Greene. Continuous café fascia and the
+    # returning red canopy are visible before the plane reaches the street.
+    l,r=.37,f.length-.37
+    depth=2.63
+    head=z+2.88
+    accent=(.38,.065,.043)
+    _open_room(f,l,r,depth,z,head,WOOD,(.29,.23,.15),(.28,.24,.17))
+    for a,b in ((0,l),(r,f.length)):
+        _quad(f,a,b,0,z,z+height,WOOD,paint)
+    _quad(f,l,r,0,head,z+height,WOOD,paint)
+    span=r-l
+    # The opening has a walk-through at the end. Stools and foot rails sit
+    # behind the building line so there is no ground geometry in the roadway.
+    start=l+1.22
+    counter=(start+r)/2
+    f.box(counter,-.83,z+.55,r-start,.46,.95,WOOD,(.24,.125,.055))
+    f.box(counter,-.80,z+1.065,r-start+.07,.61,.10,WOOD,(.44,.252,.10))
+    f.box(counter,-.37,z+.36,r-start,.055,.055,IRON,(.26,.25,.21))
+    count=max(3,int((r-start)/.88))
+    for i in range(count):
+        t=start+(i+.5)*(r-start)/count
+        f.box(t,-.16,z+.38,.09,.09,.67,IRON,(.15,.15,.13))
+        f.box(t,-.16,z+.10,.27,.25,.095,IRON,(.21,.20,.17))
+        f.box(t,-.16,z+.75,.34,.32,.085,WOOD,(.38,.19,.072))
+    for i in range(1,4):
+        t=l+span*i/4
+        f.box(t,-.77,z+1.91,.11,.15,1.83,WOOD,(.15,.10,.064))
+        f.box(t,-.18,z+2.83,.11,.91,.13,WOOD,(.26,.17,.11))
+    _bottle_shelf(f,l+span*.68,-depth+.20,z+1.73,span*.46)
+    f.box(l+span*.25,-depth+.11,z+1.37,span*.31,.10,1.03,IRON,(.36,.37,.33))
+    _sign(f,(l+r)/2,z+3.84,.07,'AMIGOS TORTILLA BAR',span*.95,accent,.50)
+    _projecting_canopy(f,l-.13,r+.13,1.10,z+3.29,.42,CANVAS,
+                       [( .45,.053,.032),(.43,.048,.027),(.48,.064,.040)])
+    return True
+
+
+def _kino_workshop(f,z,height,paint):
+    l,r=1.53,f.length-1.53
+    bays=4
+    w=(r-l)/bays
+    head=z+2.93
+    depth=2.25
+    _open_room(f,l,r,depth,z,head,PLAIN,(.30,.25,.18),(.28,.24,.20))
+    for a,b in ((0,l),(r,f.length)):
+        _quad(f,a,b,0,z,z+height,PLAIN,paint)
+    _quad(f,l,r,0,head,z+height,WOOD,paint)
+    roof=(.42,.42,.35)
+    _projecting_canopy(f,l-.27,r+.27,1.88,z+3.55,.50,'KWO_KinoRoof',[roof,(.39,.40,.34)])
+    for i in range(bays+1):
+        x=l+i*w
+        f.box(x,1.74,z+1.48,.145,.145,2.94,WOOD,(.37,.28,.17))
+        f.box(x,1.74,z+.17,.26,.26,.30,STONE,(.40,.34,.27))
+        f.box(x,.87,z+3.00,.12,1.74,.15,WOOD,(.29,.22,.14))
+        if i==bays:continue
+        t=x+w/2
+        f.box(t,-.86,z+.94,w*.77,.65,.105,WOOD,(.39,.25,.14))
+        for end in (-.32,.32):
+            f.box(t+end*w,-.86,z+.50,.11,.53,.86,WOOD,(.29,.19,.11))
+        # Alternating leather cutting rolls and stacked sandal lasts on the
+        # work benches, spaced sufficiently to see their shadows at a low pass.
+        for k in range(4):
+            tx=t+(k-1.5)*w*.15
+            tint=((.27,.105,.046),(.46,.29,.15),(.105,.068,.049))[(k+i)%3]
+            f.box(tx,-.85,z+1.035,.14,.31,.07,WOOD,tint)
+            f.box(tx,-.85,z+1.10,.135,.10,.09,WOOD,tint)
+        _quad(f,t-w*.34,t+w*.34,-depth+.053,z+1.25,z+2.37,GLASS,(.045,.078,.071))
+    # Roof fascia is viewed across the courtyard. Name sign sits on the front
+    # beam rather than on a wall obscured by the roof.
+    f.box((l+r)/2,1.74,z+2.84,r-l+.30,.18,.32,WOOD,(.24,.15,.084))
+    _sign(f,(l+r)/2,z+2.85,1.85,'KINO SANDALS',r-l-.55,(.22,.13,.064),.45)
+    return True
+
 
 def _frontage(f,ring,base,height,paint,accent,word,number,hero,second):
     # Cut the gallery back from the building line. Fit both ends to the lot
@@ -373,6 +542,13 @@ def _frontage(f,ring,base,height,paint,accent,word,number,hero,second):
         f.box((left+right)/2,-.024,ceiling+.29,right-left,.085,.69,WOOD,accent)
         for band,dep in ((ceiling+.67,.16),(ceiling-.065,.19)):
             f.box((left+right)/2,.028,band,right-left+.08,dep,.083,WOOD,tuple(c*.80 for c in accent))
+    if number==878225346:
+        # Two pitched sidewalk shades frame the central pedestrian entrance.
+        # The open break keeps the raised nameboard visible on the approach.
+        door=left+(doorbay+.5)*bay
+        for a,b in ((left,door-.70),(door+.70,right)):
+            _projecting_canopy(f,a,b,.93,ceiling+.15,.36,CANVAS,
+                               [( .067,.17,.11),(.57,.53,.37)],.37)
     if height>5.4:
         for i in range(bays):
             window(f,left+(i+.5)*bay,ceiling+.87,min(bay*.51,1.38),min(1.34,base+height-ceiling-1.05))
@@ -402,6 +578,18 @@ def _rooftop_fittings(g,b,roof,family,num):
             z=roof(p)
             f.box(t,d,z+.09,.62,.54,.38,IRON,(.22,.23,.22))
             f.box(t,d,z+.31,.65,.58,.11,IRON,(.29,.29,.27))
+    elif family=='bar':
+        # Cookline exhaust: raised curb, duct elbow and broad upblast cap.
+        # Keep the entire equipment base within the surveyed kitchen roof.
+        t=f.length*.48
+        d=-2.25
+        corners=[f.point(t+a,d+b,0)[:2] for a in (-1.35,1.35) for b in (-.62,.62)]
+        if all(_inside(p,ring) for p in corners):
+            z=max(roof(p) for p in corners)
+            f.box(t,d,z+.03,2.63,1.16,.33,IRON,(.24,.25,.22))
+            f.box(t,d,z+.34,2.38,.75,.45,IRON,(.36,.35,.30))
+            f.box(t-.74,d,z+.69,.64,.65,.60,IRON,(.32,.31,.28))
+            f.box(t-.74,d,z+1.00,.94,.91,.16,IRON,(.42,.42,.37))
     if family=='exchange':
         # The pointed Front/Duval end in NAIP has a small clay-red roof cap.
         corner=max(ring,key=lambda p:p[0])
@@ -425,7 +613,13 @@ def _produce(b,Batch,export,profile,neighbours):
     count=0
     for j,(a,r) in enumerate(_edges(ring)):
         f=_Facade(g,a,r)
-        if j in fronts and _frontage(f,ring,z,height,paint,accent,word,number,b['id'] in PILOT_IDS and j==fronts[0],j!=fronts[0]):
+        if number==0 and j==11:
+            count+=int(_kino_workshop(f,z,height,paint))
+        elif number==495332224 and j==fronts[0]:
+            count+=int(_amigos(f,z,height,paint))
+        elif number==495332222 and j==fronts[0]:
+            count+=int(_smallest_bar(f,z,height,paint))
+        elif j in fronts and _frontage(f,ring,z,height,paint,accent,word,number,b['id'] in PILOT_IDS and j==fronts[0],j!=fronts[0]):
             count+=1
         else:
             _quad(f,0,f.length,0,z,z+height,PLAIN if family in ('parapet','exchange','kino') else WOOD,paint)
@@ -455,6 +649,9 @@ def _produce(b,Batch,export,profile,neighbours):
     metadata=dict(building_name=name,osm_feature=b['id'] if number else None,
                   footprint_source='cached OSM' if number else 'January 2023 USGS/USDA NAIP reconstruction',
                   frontages=count,fully_modeled_displays=int(b['id'] in PILOT_IDS),cull_distance_m=2800)
+    if number in PLACES:
+        place,address,url,provenance=PLACES[number]
+        metadata.update(place_name=place,address=address,place_reference=url,interpretation=provenance)
     export('KWO_'+name,batch,position=(*origin,0),role='block_building',collision=True,metadata=metadata)
     return dict(**metadata,triangles=g.triangles)
 

@@ -40,6 +40,28 @@ class OldTownStreetTests(unittest.TestCase):
         self.assertFalse(any(p.intersects(kino) for p in buildings))
         self.assertGreater(self.ground['brick'].area,590)
 
+    def test_walking_circuits_stay_on_real_pavement_and_clear_each_other(self):
+        routes=self.plan['pedestrians']
+        port=street.waterfront.layout(self.scene)
+        waterside=unary_union([Polygon([p[:2] for p in xyz]) for kind,_,xyz in port['faces']
+                              if kind=='walk' and xyz[0][2]==2.132])
+        fixtures=unary_union([Polygon(street.waterfront.oriented(o['n'],o['e'],o['angle'],o['length'],o['width']))
+                              for o in port['objects']])
+        parked=unary_union([Polygon(street.waterfront.oriented(o['n'],o['e'],o['angle'],o['length'],o['width']))
+                            for o in self.plan['cars']])
+        footprints=[LineString([r['start'][:2],r['end'][:2]]) for r in routes]
+        self.assertEqual({r['street'] for r in routes},street.PERIMETER|{'Mallory Square waterfront'})
+        self.assertGreaterEqual(len(routes),35)
+        for i,(route,path) in enumerate(zip(routes,footprints)):
+            waterfront=route['street']=='Mallory Square waterfront'
+            pavement=waterside if waterfront else self.ground['walk']
+            self.assertTrue(pavement.covers(path.buffer(.30)),route)
+            self.assertGreater(path.distance(fixtures),.4)
+            self.assertGreater(path.distance(parked),.4)
+            self.assertEqual(route['start'][2],2.155 if waterfront else 2.12)
+            self.assertTrue(6<=path.length<=18)
+            self.assertTrue(all(path.distance(other)>1.14 for other in footprints[:i]))
+
     def test_frontages_have_continuous_level_thresholds_and_drop_at_corners(self):
         walk=self.ground['walk']
         self.assertGreater(walk.area,1800)

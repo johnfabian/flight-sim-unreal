@@ -41,6 +41,8 @@ def make_materials(catalog,destination=DEST,extra_surface=None):
         if spec.get('vertex_color',False):
             base = multiply(mat,base,node(mat,u.MaterialExpressionVertexColor))
         mat.set_editor_property('two_sided',spec.get('two_sided',False))
+        if spec.get('instanced'):
+            mat.set_editor_property('used_with_instanced_static_meshes',True)
         # Coordinates from the Blender export repeat once per five metres.
         texture = None
         if name in ('KWQ_PaintedWood','KWQ_Timber'):

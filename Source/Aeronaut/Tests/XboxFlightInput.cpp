@@ -153,6 +153,60 @@ bool FXboxFlightInputTest::RunTest(const FString&) {
         Player.ResetFlight(true);
         Player.CameraMode=OriginalCamera;
     });
+    if(Pawn->GetPlaceCount()>1) {
+        auto HeldTime=MakeShared<double>(0.);
+        auto HeldPosition=MakeShared<FVector>(FVector::ZeroVector);
+        auto OriginalView=MakeShared<FTransform>(FTransform::Identity);
+        auto OriginalFov=MakeShared<float>(0.f);
+        Stage([=](AFlightPawn& Player) {
+            Player.ToggleGuidedTour();
+            Button(EKeys::Gamepad_DPad_Right,IE_Pressed);
+        });
+        Stage([=,this](AFlightPawn& Player) {
+            TestEqual(TEXT("Xbox D-pad right opens the first named place"),Player.GetPlaceIndex(),0);
+            TestFalse(TEXT("The place has a name"),Player.GetPlaceName().IsEmpty());
+            *HeldTime=Player.TourTime;
+            *HeldPosition=Player.GetActorLocation();
+            Button(EKeys::Gamepad_DPad_Right,IE_Released);
+            Button(EKeys::Gamepad_DPad_Left,IE_Pressed);
+        });
+        Stage([=,this](AFlightPawn& Player) {
+            TestEqual(TEXT("Previous wraps to the final place"),Player.GetPlaceIndex(),Player.GetPlaceCount()-1);
+            TestEqual(TEXT("The live tour clock holds in the viewer"),Player.TourTime,*HeldTime);
+            TestTrue(TEXT("The plane holds its airborne position"),Player.GetActorLocation().Equals(*HeldPosition,.001));
+            Button(EKeys::Gamepad_DPad_Left,IE_Released);
+            Button(EKeys::Gamepad_FaceButton_Right,IE_Pressed);
+        });
+        Stage([=,this](AFlightPawn& Player) {
+            TestEqual(TEXT("Xbox B returns to flight"),Player.GetPlaceIndex(),INDEX_NONE);
+            TestTrue(TEXT("Leaving resumes the same running tour"),
+                Player.Experience==EFlightExperience::GuidedTour && Player.TourTime>*HeldTime);
+            Button(EKeys::Gamepad_FaceButton_Right,IE_Released);
+            Player.CameraMode=1;
+            Player.ResetFlight(true);
+            Player.Flight.status=FlightSim::Status::Paused;
+        });
+        Stage([=](AFlightPawn&) {
+            *OriginalView=Camera->GetComponentTransform();
+            *OriginalFov=Camera->FieldOfView;
+            Button(EKeys::Gamepad_DPad_Right,IE_Pressed);
+        });
+        Stage([=](AFlightPawn&) {
+            Button(EKeys::Gamepad_DPad_Right,IE_Released);
+            Button(EKeys::Gamepad_FaceButton_Top,IE_Pressed);
+        });
+        Stage([=,this](AFlightPawn& Player) {
+            TestEqual(TEXT("Xbox Y exits the viewer without cycling the cockpit camera"),Player.CameraMode,1);
+            TestEqual(TEXT("Places closed"),Player.GetPlaceIndex(),INDEX_NONE);
+            TestTrue(TEXT("Paused manual flight remains paused"),Player.Experience==EFlightExperience::Manual
+                && Player.Flight.status==FlightSim::Status::Paused);
+            TestTrue(TEXT("The original camera and FOV return"),Camera->GetComponentTransform().Equals(*OriginalView,.01)
+                && FMath::IsNearlyEqual(Camera->FieldOfView,*OriginalFov));
+            Button(EKeys::Gamepad_FaceButton_Top,IE_Released);
+            Player.CameraMode=OriginalCamera;
+            Player.ResetFlight(true);
+        });
+    }
     return true;
 }
 #endif

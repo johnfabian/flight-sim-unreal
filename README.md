@@ -6,6 +6,12 @@ Buildings and heights are inferred. The scenery remains a prototype with simplif
 
 ![Actual Key West gameplay](docs/screenshots/keywest-overview.png)
 
+## Old Town landmarks and pedestrians
+
+The current Windows source build adds eleven individually modeled places and walking pedestrians on five downtown streets and the Mallory Square waterfront. Fly the existing approach, or press **V / Xbox D-pad Right** to visit the storefronts and landmarks up close. In the newly packaged Windows folder, **VisitKeyWest.cmd** starts at street level. [Locations, screenshots, controls and build instructions](docs/OLD_TOWN_PLACES.md)
+
+![Walking pedestrians outside the Greene Street shops](docs/screenshots/places-greene-street.jpg)
+
 ## Old Town approach on main
 
 Fly in over the Custom House toward Duval Street. The museum has a recessed gallery and a modeled porch roof, and the nearby courtyards have broad shade trees. In manual flight the Xbox right stick lets you look out the side window or orbit the plane. Click the stick to recenter. Small movements of the left stick give finer control over a shallow bank.

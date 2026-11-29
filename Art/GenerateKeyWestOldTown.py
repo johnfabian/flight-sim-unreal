@@ -11,6 +11,11 @@ import KeyWestWaterfrontBlock as waterfront
 import KeyWestOldTownBuildings as buildings
 import KeyWestOldTownStreet as street
 import KeyWestOldTownMuseum as museum
+import KeyWestHistoricHouses as houses
+import KeyWestChurch as church
+import KeyWestTrumanHouse as truman
+import KeyWestPortPlaces as port
+import KeyWestPedestrians as people
 
 
 def generate():
@@ -18,20 +23,28 @@ def generate():
     blocks_only = '--old-town-blocks-only' in sys.argv
     scene = json.loads((ROOT/'Art/KeyWest/Data/scene.json').read_bytes())
     previous = json.loads((ROOT/'Art/KeyWestWaterfront/Exports/assets.json').read_bytes())
-    materials = {**previous['materials'],**buildings.MATERIALS,**street.MATERIALS}
+    materials = {**previous['materials'],**buildings.MATERIALS,**street.MATERIALS,**people.MATERIALS}
     selected = buildings.PILOT_IDS if pilot else buildings.SELECTED_IDS
 
     def build(export):
         architecture = buildings.make_buildings(scene,Batch,export,feature_ids=selected)
-        shells = waterfront.filtered_shells(scene,Batch,export,additional_ids=selected)
-        overlays = waterfront.filtered_overlays(scene,Batch,export,additional_ids=selected)
         grounds = street.build(scene,Batch,export) if not pilot else {'foliage':[]}
+        historic_sites=(houses,church,truman) if not pilot else ()
+        house_models = houses.build(scene,Batch,export,existing_foliage=grounds['foliage']) if not pilot else []
+        if not pilot:
+            house_models.extend(church.build(scene,Batch,export))
+            house_models.extend(truman.build(scene,Batch,export))
+        port_models = port.build(scene,Batch,export) if not pilot else []
+        crowd_models = people.build(Batch,export) if not pilot else {}
+        removed = set(selected).union(*(site.SELECTED_IDS for site in historic_sites))
+        shells = waterfront.filtered_shells(scene,Batch,export,additional_ids=removed)
+        overlays = waterfront.filtered_overlays(scene,Batch,export,additional_ids=removed)
         landmark = museum.build(scene,Batch,export) if not pilot else {}
         dock_data = {}
         if not (pilot or blocks_only):
             import KeyWestOldTownDocks as docks
             dock_data = docks.build(scene,Batch,export)
-        return dict(buildings=architecture,museum=landmark,street=grounds,pilot=pilot,blocks_only=blocks_only,docks=dock_data,filtered_tiles=shells,
+        return dict(buildings=architecture,houses=house_models,port=port_models,crowd_models=crowd_models,museum=landmark,street=grounds,pilot=pilot,blocks_only=blocks_only,docks=dock_data,filtered_tiles=shells,
                     removed_overlay_faces=overlays)
 
     out = ROOT/'Art/KeyWestOldTown/Exports'

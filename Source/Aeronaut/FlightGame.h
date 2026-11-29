@@ -59,6 +59,9 @@ public:
     UPROPERTY(BlueprintReadOnly,Category="Aeronaut|HUD") bool ShowHUD=true;
     UPROPERTY(BlueprintReadOnly,Category="Aeronaut|Showcase") bool PerformancePreset=false;
     double TourTime=0;
+    int32 GetPlaceCount() const { return PlaceViews.Num(); }
+    int32 GetPlaceIndex() const { return PlaceIndex; }
+    FString GetPlaceName() const;
     bool ShowPerformance=false;
     float CheckpointToast=0;
 private:
@@ -72,6 +75,12 @@ private:
     UPROPERTY() UMaterialInstanceDynamic* HorizonMaterial;
     FlightSim::Input LastInput;
     FRotator FreeLook=FRotator::ZeroRotator;
+    TArray<int32> PlaceViews;
+    int32 PlaceIndex=INDEX_NONE;
+    FTransform FlightCameraBeforePlaces;
+    float FlightFovBeforePlaces=68.f;
+    void BrowsePlace(int32 Direction);
+    void LeavePlaces();
     double BenchmarkClock=0;
     double BenchmarkLastWall=0;
     double BenchmarkStartWall=0;

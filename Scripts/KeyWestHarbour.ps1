@@ -132,6 +132,8 @@ and vessels are modeled interpretations. Ordinary play requires no network servi
             $newData = New-Item -ItemType Directory -Path (Join-Path $windows 'KeyWestOldTown-data') -Force
             Get-ChildItem -LiteralPath (Join-Path $art 'KeyWestOldTown/Data') | Copy-Item -Destination $newData.FullName -Recurse -Force
             Copy-Item -LiteralPath (Join-Path $root 'docs/OLD_TOWN_PLAY.txt') -Destination (Join-Path $windows 'README.txt') -Force
+            @('@echo off',('"%~dp0Aeronaut.exe" '+$map+' -AeronautManualFlight -OldTownScenery -dx11 -windowed -ResX=1280 -ResY=720 -AeronautPreset=Quality')) |
+                Set-Content -LiteralPath (Join-Path $windows 'VisitKeyWest.cmd') -Encoding ascii
         }
     }
     return

@@ -7,6 +7,8 @@ class USplineComponent;
 USTRUCT(BlueprintType)
 struct FCoastalCaptureView {
     GENERATED_BODY()
+    // A named fixed camera is also available to the player in the places viewer.
+    UPROPERTY(EditAnywhere,BlueprintReadWrite) FString PlaceName;
     UPROPERTY(EditAnywhere,BlueprintReadWrite) float TourSeconds=0;
     UPROPERTY(EditAnywhere,BlueprintReadWrite) int32 CameraMode=0;
     UPROPERTY(EditAnywhere,BlueprintReadWrite) bool WorldCamera=false;

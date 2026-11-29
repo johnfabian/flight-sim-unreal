@@ -262,11 +262,14 @@ def ground_plan(scene):
     established.extend(Point(*tree['position_m'][:2]).buffer(tree['radius_m']) for tree in green)
     # These are the already-modeled fixtures on the adjoining waterfront block.
     # Preserve their clearances, including both the shaded garden and pool court.
+    waterfront_plan=waterfront.layout(scene)
     waterfront_objects=[Polygon(waterfront.oriented(o['n'],o['e'],o['angle'],o['length'],o['width']))
-                        for o in waterfront.layout(scene)['objects']]
+                        for o in waterfront_plan['objects']]
     hardscape=unary_union([walls,walk,lot,alley_gravel,patio])
     approach_trees=approach.plan(scene,established,radii,hardscape,waterfront_objects)
-    return dict(faces=faces,cars=cars,grates=grates,foliage=green,approach_trees=approach_trees,covers=len(covers),
+    import KeyWestPedestrianRoutes
+    walks=KeyWestPedestrianRoutes.plan(scene,source,[*used,*tree_pits,*waterfront_objects],waterfront_plan)
+    return dict(faces=faces,cars=cars,grates=grates,foliage=green,approach_trees=approach_trees,covers=len(covers),pedestrians=walks,
                 service_yard_m2=round(alley_cover.area,2),understory=len(low_plants),patio_m2=round(patio.area,2),
                 walk_m2=round(walk.area,2),brick_m2=round(visible_roads.intersection(brick).area,2),
                 parking_m2=round(lot.area,2))
@@ -371,6 +374,7 @@ def build(scene,Batch,export):
     stats={k:plan[k] for k in ('walk_m2','brick_m2','parking_m2','covers','patio_m2','service_yard_m2','understory','foliage')}
     stats['foliage']=plan['foliage']+plan['approach_trees']
     stats['approach_trees']=len(plan['approach_trees'])
+    stats['pedestrians']=plan['pedestrians']
     stats.update(parked_cars=len(plan['cars']),drains=len(plan['grates']),triangles=sum(len(f)-2 for f in batch.faces))
     export('KWO_OldTownStreet',batch,position=ORIGIN,role='street',collision=False,
            metadata={'cull_distance_m':1150,'source':'OSM road geometry + native January 2023 30cm NAIP; inferred curb and drain details'})

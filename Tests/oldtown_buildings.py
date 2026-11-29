@@ -12,6 +12,8 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'Art'))
 from GenerateKeyWestDetail import Batch
 from KeyWestOldTownBuildings import FEATURES, PILOT_IDS, SELECTED_IDS, make_buildings
+from KeyWestArchitecture import _Facade, _edges
+from KeyWestWaterfrontBlock import ccw
 from KeyWestOldTownStreet import KINO_OUTER
 import KeyWestWaterfrontBlock as waterfront
 from waterfront_block import nearest
@@ -91,6 +93,32 @@ class OldTownBuildings(unittest.TestCase):
                 if min(p[2] for p in points)>2.28:continue
                 poly=Polygon([p[:2] for p in points]).convex_hull
                 self.assertFalse(roads.intersects(poly),name+' '+slot)
+
+    def test_named_workshop_and_bars_have_open_fronts_and_projecting_roofs(self):
+        # Sight lines pass through the street aperture before hitting the rear
+        # wall. The overhang must be visible from above as the aircraft banks.
+        buildings={b['id']:b for b in self.scene['buildings']}
+        probes=[
+            ('KWO_DuvalNarrowBar','Smallest Bar',buildings['way/495332222/0']['outer'],2,
+             lambda w:w-1.20,1.42,3.4, .49),
+            ('KWO_GreeneTortillaBar','Amigos Tortilla Bar',buildings['way/495332224/0']['outer'],3,
+             lambda w:w*.39,2.45,2.3,.85),
+            ('KWO_KinoShowroom','Kino Sandals',KINO_OUTER,11,lambda w:w*.45,2.56,2.06,1.53),
+        ]
+        ground=self.scene['terrain']['land_height_m']
+        for name,place,ring,j,position,height,depth,overhang in probes:
+            a,b=list(_edges(ccw(ring)))[j]
+            f=_Facade(None,a,b)
+            faces,meta,_=self.objects[name]
+            self.assertEqual(meta['place_name'],place)
+            self.assertTrue(meta['place_reference'].startswith('https://'))
+            t=position(f.length)
+            hit=nearest(faces,f.point(t,.05,ground+height),(-f.n[0],-f.n[1],0))
+            self.assertGreater(hit,depth,name)
+            self.assertLess(hit,depth+.5,name)
+            top=12-nearest(faces,f.point(t,overhang,ground+12),(0,0,-1))
+            self.assertTrue(2.75<top<3.6,(name,top))
+        self.assertEqual(self.objects['KWO_GreenePastry'][1]['place_name'],'The Baklava')
 
     def test_combined_shell_filter_keeps_revision_bound_original_slot_order(self):
         kept=[]

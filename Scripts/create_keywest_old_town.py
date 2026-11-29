@@ -41,12 +41,14 @@ def course(scene,label):
     scene.set_editor_property('briefing_subtitle','T / View starts the 30-second approach over Old Town.')
     scene.set_editor_property('region_label','KEY WEST  /  OLD TOWN')
     views = []
-    for eye,look,fov in VIEWS:
+    for i,(eye,look,fov) in enumerate(VIEWS):
         view = u.CoastalCaptureView()
         view.set_editor_property('world_camera',True)
         view.set_editor_property('camera_location',v(eye))
         view.set_editor_property('camera_target',v(look))
         view.set_editor_property('field_of_view',fov)
+        if label=='KeyWestOldTown' and i==2:
+            view.set_editor_property('place_name','Greene Street | The Baklava')
         views.append(view)
     # A level camera uses the real aircraft position and animated interior.
     view = u.CoastalCaptureView()
@@ -61,12 +63,27 @@ def course(scene,label):
     waterline.set_editor_property('field_of_view',60.)
     views.append(waterline)
     # The earlier museum captures used these exact lenses and poses.
-    for eye,look,fov in [((-785,-3810,48),(-737,-3742,12),55),((-762,-3776,10),(-735,-3742,6),62)]:
+    for name,eye,look,fov in [
+        ('',(-785,-3810,48),(-737,-3742,12),55),
+        ('Custom House',(-762,-3776,10),(-735,-3742,6),62),
+        ('Audubon House & Tropical Gardens',(-752,-3676,14),(-739,-3655,7),62),
+        ('Oldest House',(-831,-3433,10),(-850,-3449,5),62),
+        ('Mallory Square waterfront',(-712,-3691,39),(-668,-3756,10),64),
+        ('Key West Aquarium',(-675,-3744,13),(-662.7,-3763,8.4),65),
+        ('St. Paul\'s Episcopal Church',(-929.29,-3395.44,17),(-906.46,-3379.67,10),69),
+        ('Truman Little White House',(-988,-3785,20),(-970,-3740,6.5),62),
+        ('Kino Sandals',(-655.60,-3647.95,6),(-647.58,-3652.02,4.6),68),
+        ('Amigos Tortilla Bar',(-672.59,-3591.44,6.3),(-664.03,-3598.4,4.1),67),
+        ('Smallest Bar',(-618.36,-3594.34,4.8),(-622.47,-3600.62,3.8),73),
+        ('Naval Storehouse',(-707,-3696,18),(-697,-3732,8.8),61),
+        ('Shipwreck Treasure Museum',(-680,-3711,14),(-659.55,-3737.86,14.3),66)]:
         view = u.CoastalCaptureView()
         view.set_editor_property('world_camera',True)
         view.set_editor_property('camera_location',v(eye))
         view.set_editor_property('camera_target',v(look))
         view.set_editor_property('field_of_view',fov)
+        if label=='KeyWestOldTown':
+            view.set_editor_property('place_name',name)
         views.append(view)
     scene.set_editor_property('capture_views',views)
     checked(scene.validate_tour(6000),'60 m obstacle clearance on the inland approach')
@@ -142,7 +159,11 @@ def author():
     mats = make_materials(catalog,DEST,old_town_surface)
     scene = find_scene(actors)
     probes = [p for p in scene.collision_probes if not str(p.name).startswith('Old Town ')]
-    probe_sites = {'way/878225346/0':('Old Town Greene Street shop',-694.3,-3653.6),
+    probe_sites = {'way/337780988/0':('Old Town Audubon House',-739,-3655),
+                   'way/495297681/0':('Old Town Oldest House',-850,-3450),
+                   'way/461412552/0':('Old Town St Pauls Church',-893.809,-3359.469),
+                   'way/83424979/0':('Old Town Truman Little White House',-968.6,-3742.7),
+                   'way/878225346/0':('Old Town Greene Street shop',-694.3,-3653.6),
                    'way/495332225/0':('Old Town Duval frontage',-648.6,-3586.9)}
     previous = json.loads((ROOT/'Art/KeyWestWaterfront/Exports/assets.json').read_bytes())
     previous_tiles = {entry['metadata']['replaces_mesh']:entry['name'] for entry in previous['assets']
@@ -156,23 +177,56 @@ def author():
             if mesh:
                 existing.setdefault(mesh.get_name(),[]).append(actor)
     reconcile_empty_dock_tiles(existing,catalog['docks'].get('hidden_source_meshes',[]))
-    if catalog['pilot'] and existing.get('KWO_CustomHouseApproach'):
-        museum, = existing['KWO_CustomHouseApproach']
-        original = checked(u.load_asset('/Game/KeyWestWaterfront/Meshes/KWQ_CustomHouse'),'Pilot museum')
-        museum.static_mesh_component.set_static_mesh(original)
-        museum.static_mesh_component.set_editor_property('override_materials',[])
+    if catalog['pilot']:
+        retained={s['name'] for s in catalog['assets'] if s['role']=='block_replacement'}
+        for name,group in list(existing.items()):
+            if not name.startswith('KWQ_Filtered_') or name in retained:
+                continue
+            actor,=group
+            comp=actor.static_mesh_component
+            if not comp.static_mesh.get_path_name().startswith(DEST+'/Meshes/'):
+                continue
+            original=name.replace('KWQ_Filtered_','KWD_',1)
+            inherited=previous_tiles.get(original)
+            folder='KeyWestWaterfront' if inherited else ('KeyWestHarbour' if 'Roofscape' in original else 'KeyWestDetail')
+            mesh=checked(u.load_asset('/Game/'+folder+'/Meshes/'+(inherited or original)),original)
+            comp.set_static_mesh(mesh)
+            comp.set_editor_property('override_materials',[])
+            del existing[name]
+            existing.setdefault(mesh.get_name(),[]).append(actor)
+    replacements={s['name']:s['metadata']['replaces_mesh'] for s in catalog['assets'] if s['role']=='landmark_replacement'}
+    # Restore inherited landmarks when a reduced catalog is used on a full map.
+    for name,source in [('KWO_CustomHouseApproach','KWQ_CustomHouse'),('KWO_PortAquarium','KWQ_Aquarium'),
+                        ('KWO_PortStorehouse','KWQ_NavalStorehouse'),('KWO_PortShipwreck','KWQ_ShipwreckMuseum')]:
+        if name in existing and name not in replacements:
+            actor,=existing[name]
+            actor.static_mesh_component.set_static_mesh(checked(u.load_asset('/Game/KeyWestWaterfront/Meshes/'+source),source))
+            actor.static_mesh_component.set_editor_property('override_materials',[])
+    crowd_meshes={}
     for spec in catalog['assets']:
         mesh = mesh_import(spec,mats,ART,DEST,bind_by_name=True)
+        if spec['role']=='pedestrian_part':
+            outfit=spec['metadata']['outfit']
+            crowd_meshes.setdefault(outfit,{})[spec['metadata']['part']]=mesh
+            continue
         if spec['role']=='landmark_replacement':
             source = spec['metadata']['replaces_mesh']
             matches = existing.get(spec['name'],[]) + existing.get(source,[])
-            checked(len(matches)==1,'Expected one museum actor for '+source)
+            checked(len(matches)==1,'Expected one inherited landmark actor for '+source)
             actor = matches[0]
-            checked((actor.get_actor_location()-v(spec['position_m'])).length()<4.,'Museum pivot moved')
+            checked((actor.get_actor_location()-v(spec['position_m'])).length()<4.,source+' pivot moved')
             comp = actor.static_mesh_component
             comp.set_static_mesh(mesh)
             comp.set_editor_property('override_materials',[])
-            checked(any(p.target==actor for p in probes),'Museum collision probe lost its target')
+            if not any(p.target==actor for p in probes):
+                n,e={'KWQ_NavalStorehouse':(-686.96,-3739.96),'KWQ_Aquarium':(-656.18,-3771.19),
+                     'KWQ_ShipwreckMuseum':(-664,-3736)}.get(source,spec['position_m'][:2])
+                probe=u.CoastalCollisionProbe()
+                probe.set_editor_property('name','Old Town '+source)
+                probe.set_editor_property('target',actor)
+                probe.set_editor_property('start',v((n,e,52)))
+                probe.set_editor_property('end',v((n,e,3.4)))
+                probes.append(probe)
             continue
         if spec['role']=='block_replacement':
             original = spec['metadata']['replaces_mesh']
@@ -203,15 +257,18 @@ def author():
             probe.set_editor_property('end',v((n,e,3.5)))
             probes.append(probe)
     scene.set_editor_property('collision_probes',probes)
-    trees = catalog['street']['foliage']
+    trees = catalog['street']['foliage']+[tree for house in catalog['houses'] for tree in house.get('foliage',[])]
     from oldtown_inherited_trees import reconcile
     reconcile(actors,catalog['pilot'])
     add_foliage(actors,trees)
+    from oldtown_pedestrians import install as install_pedestrians
+    people=install_pedestrians(actors,OWNER,crowd_meshes,catalog['street'].get('pedestrians',[]),
+                               catalog['crowd_models'].get('outfits',[]))
     from oldtown_water import author_water
     water = author_water(ROOT,actors,DEST)
     course(scene,'KeyWestOldTown')
     checked(levels.save_current_level(),'Save Old Town map')
-    evidence = dict(buildings=catalog['buildings'],street=catalog['street'],water=water,docks=catalog['docks'],
+    evidence = dict(buildings=catalog['buildings'],houses=catalog['houses'],port=catalog['port'],walkers=people,street=catalog['street'],water=water,docks=catalog['docks'],
                     route_m=ROUTE,length_m=scene.tour.get_spline_length()/100,tree_instances=len(trees))
     (EVIDENCE/'authored.json').write_text(json.dumps(evidence,indent=2))
     if not (catalog['pilot'] or catalog['blocks_only']):

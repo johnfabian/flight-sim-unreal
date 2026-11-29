@@ -5,6 +5,11 @@ looking at the aircraft from behind. You have control as soon as the game opens.
 ComparePrevious.cmd starts a guided flypast over the preceding waterfront scenery.
 PlayKeyWestPerformance.cmd uses the lighter graphics preset.
 
+Open VisitKeyWest.cmd to begin at the Greene Street storefronts and watch the
+pedestrians. During flight, V or Xbox D-pad Right opens the same landmark views.
+Press again to advance, or use D-pad Left to go back. C, Y, B or Backspace returns
+you to your aircraft. Your aircraft holds position while you look around.
+
 Use the left stick to bank and pitch. Pull back to climb. RT adds power, LT reduces
 it, and LB/RB control the rudder. Y changes the camera and Menu pauses.
 In manual flight, move the right stick to look around the cockpit or orbit the

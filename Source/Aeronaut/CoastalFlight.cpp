@@ -95,6 +95,7 @@ void AFlightPawn::ToggleGuidedTour() {
         UE_LOG(LogTemp,Warning,TEXT("Guided route is invalid or does not clear the terrain.")); return;
     }
     ResetFlight(true); Experience=EFlightExperience::GuidedTour; Flight.status=FlightSim::Status::Flying;
+    if(CoastalScene->TrackCockpitLandmark) CameraMode=1;
     UpdateGuidedTour(0); SetActorLocation(ACoastalScene::ToWorld(Flight.position)); UpdateCamera(1); NotifyCameraCut();
 }
 void AFlightPawn::RunShowcaseChecks() {
@@ -173,12 +174,15 @@ void AFlightPawn::RunShowcaseChecks() {
 }
 void AFlightPawn::UpdateGuidedTour(float Dt) {
     if(Flight.status!=FlightSim::Status::Flying || !CoastalScene || CoastalScene->TourDuration<=0) return;
+    const double PreviousTime=TourTime;
     TourTime=std::fmod(TourTime+Dt,CoastalScene->TourDuration);
+    if(CoastalScene->TrackCockpitLandmark && TourTime<PreviousTime) NotifyCameraCut();
     auto* Spline=CoastalScene->Tour; const double Length=Spline->GetSplineLength();
     const double Distance=Length*TourTime/CoastalScene->TourDuration;
     const FVector P=Spline->GetLocationAtDistanceAlongSpline(Distance,ESplineCoordinateSpace::World);
     const FVector Dir=Spline->GetDirectionAtDistanceAlongSpline(Distance,ESplineCoordinateSpace::World);
-    const FVector Next=Spline->GetDirectionAtDistanceAlongSpline(FMath::Fmod(Distance+300,Length),ESplineCoordinateSpace::World);
+    const double Ahead=Spline->IsClosedLoop()?FMath::Fmod(Distance+300,Length):FMath::Min(Distance+300,Length);
+    const FVector Next=Spline->GetDirectionAtDistanceAlongSpline(Ahead,ESplineCoordinateSpace::World);
     const double Speed=Length/CoastalScene->TourDuration/100;
     Flight.previous=Flight.position; Flight.position=ACoastalScene::ToSimulation(P);
     Flight.heading=-FMath::DegreesToRadians(Dir.Rotation().Yaw);
@@ -210,7 +214,39 @@ void AFlightPawn::UpdateRealisticAircraft() {
 void AFlightPawn::UpdateBenchmark(float Dt) {
     if(!FParse::Param(FCommandLine::Get(),TEXT("AeronautBenchmark")) || BenchmarkFinished) return;
     const double WallNow=FPlatformTime::Seconds();
-    if(BenchmarkLastWall==0) { BenchmarkLastWall=WallNow; BenchmarkStartWall=WallNow; return; }
+    if(BenchmarkLastWall==0) {
+        BenchmarkLastWall=WallNow;
+        BenchmarkStartWall=WallNow;
+        if(FParse::Param(FCommandLine::Get(),TEXT("AeronautAircraftReview"))) {
+            // Use the ordinary manual camera framing at a repeatable pose on the
+            // spline. These overrides affect only the running review process.
+            const float ConfiguredChaseDistance=ChaseDistance;
+            float MatchedDistance=0.f;
+            if(FParse::Value(FCommandLine::Get(),TEXT("AircraftReviewChaseCm="),MatchedDistance) && MatchedDistance>0.f) {
+                ChaseDistance=MatchedDistance;
+            }
+            CoastalScene->TrackCockpitLandmark=false;
+            CoastalScene->EvidenceSubdirectory=TEXT("AircraftReview");
+            CoastalScene->CaptureViews.Reset();
+            const float Time=CoastalScene->TourDuration*.4f;
+            for(int32 Mode : {0,1,2,0}) {
+                auto& View=CoastalScene->CaptureViews.AddDefaulted_GetRef();
+                View.TourSeconds=Time;
+                View.CameraMode=Mode;
+                View.FieldOfView=Mode==1?78.f:68.f;
+            }
+            auto& Exterior=CoastalScene->CaptureViews.Last();
+            const float Distance=CoastalScene->Tour->GetSplineLength()*.4f;
+            const FTransform Frame=CoastalScene->Tour->GetTransformAtDistanceAlongSpline(Distance,ESplineCoordinateSpace::World,false);
+            Exterior.WorldCamera=true;
+            Exterior.CameraLocation=Frame.TransformPosition(FVector(1100,-1300,475));
+            Exterior.CameraTarget=Frame.TransformPosition(FVector(-35,0,50));
+            Exterior.FieldOfView=54.f;
+            UE_LOG(LogTemp,Display,TEXT("AERONAUT_AIRCRAFT_REVIEW pawn=%s airframe=%s configured_chase_cm=%.1f captured_chase_cm=%.1f"),
+                *GetClass()->GetPathName(),*GetPathNameSafe(VisualMeshes.FindRef(TEXT("Airframe"))),ConfiguredChaseDistance,ChaseDistance);
+        }
+        return;
+    }
     const double RawFrameSeconds=WallNow-BenchmarkLastWall;
     BenchmarkLastWall=WallNow;
     const double Before=BenchmarkClock; BenchmarkClock+=Dt;
@@ -258,6 +294,10 @@ void AFlightPawn::UpdateBenchmark(float Dt) {
         if(--BenchmarkShotSettleFrames==0) {
             const int J=BenchmarkPendingShot;
             UE_LOG(LogTemp,Display,TEXT("AERONAUT_CAPTURE_POSE %d settled=6 aircraft=%s camera=%s direction=%s ground=%.1f"),J+1,*GetActorLocation().ToString(),*Camera->GetComponentLocation().ToString(),*Camera->GetForwardVector().ToString(),CoastalScene->GroundHeight(GetActorLocation()));
+            if(FParse::Param(FCommandLine::Get(),TEXT("AeronautAircraftReview"))) {
+                UE_LOG(LogTemp,Display,TEXT("AERONAUT_AIRCRAFT_REVIEW_POSE %d seconds=%.3f aircraft=%s camera=%s fov=%.2f"),
+                    J+1,BenchmarkShotTourTime,*Aircraft->GetComponentTransform().ToString(),*Camera->GetComponentTransform().ToString(),Camera->FieldOfView);
+            }
             const FString Folder=FPaths::Combine(FPaths::ProjectSavedDir(),TEXT("ShowcaseCaptures"),CoastalScene->EvidenceSubdirectory);
             IFileManager::Get().MakeDirectory(*Folder,true);
             FScreenshotRequest::RequestScreenshot(FPaths::Combine(Folder,FString::Printf(TEXT("view-%d.png"),J+1)),true,false);
@@ -277,7 +317,7 @@ void AFlightPawn::UpdateBenchmark(float Dt) {
     }
     if(Before<WarmupSeconds && BenchmarkClock>=WarmupSeconds) {
         BenchmarkWarmupWall=WallNow-BenchmarkStartWall;
-        TourTime=0; CameraMode=0; UpdateGuidedTour(0);
+        TourTime=0; CameraMode=CoastalScene->TrackCockpitLandmark?1:0; UpdateGuidedTour(0);
         SetActorLocation(ACoastalScene::ToWorld(Flight.position));
         SetActorRotation(FRotator(FMath::RadiansToDegrees(Flight.pitch),-FMath::RadiansToDegrees(Flight.heading),0));
         UpdateCamera(1); NotifyCameraCut();

@@ -32,6 +32,13 @@ public:
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Showcase") FRotator SpawnRotation=FRotator::ZeroRotator;
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Showcase") FVector FlightBounds=FVector(300000,300000,95000);
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Showcase") float TourDuration=150.f;
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Showcase|Camera") bool TrackCockpitLandmark=false;
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Showcase|Camera",meta=(EditCondition="TrackCockpitLandmark")) FVector CockpitLandmark=FVector::ZeroVector;
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Showcase|Camera",meta=(EditCondition="TrackCockpitLandmark")) FVector ApproachLandmark=FVector::ZeroVector;
+    // Start and end times for moving the tour pilot's gaze from the approach landmark to the town.
+    // A zero-length interval keeps the single-landmark camera used by earlier maps.
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Showcase|Camera",meta=(EditCondition="TrackCockpitLandmark")) FVector2D LandmarkTransitionSeconds=FVector2D::ZeroVector;
+    FVector TourLookTarget(float ElapsedSeconds) const;
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Showcase|Presentation") FString RegionLabel=TEXT("NORTH COAST  /  PACIFIC NORTHWEST");
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Showcase|Presentation") FString BriefingLabel=TEXT("N O R T H   C O A S T   A I R F I E L D");
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Showcase|Presentation") FString BriefingTitle=TEXT("The coast is calling.");

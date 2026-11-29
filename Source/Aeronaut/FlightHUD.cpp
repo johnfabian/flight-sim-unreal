@@ -62,9 +62,10 @@ void AFlightHUD::DrawHUD() {
     Text(TEXT("H  CONTROLS    F3  PERFORMANCE"),33,700,.54f,Muted);
     if(Pawn->ShowPerformance) Text(FString::Printf(TEXT("%.0f FPS  /  %.1f ms  /  DX11"),1000.f/FMath::Max(Pawn->SmoothedFrameMs,.01f),Pawn->SmoothedFrameMs),980,700,.61f,Gold);
     if(Pawn->ShowHelp) {
-        Box(30,520,610,88,Panel);
-        Text(TEXT("KEYBOARD   S/W pitch   A/D bank   Q/E rudder   Shift/Ctrl power"),46,532,.68f,Ink);
-        Text(TEXT("CONTROLLER   Left stick fly   Bumpers rudder   RT/LT power"),46,555,.68f,Ink);
+        Box(30,498,610,110,Panel);
+        Text(TEXT("KEYBOARD   S/W pitch   A/D bank   Q/E rudder   Shift/Ctrl power"),46,510,.68f,Ink);
+        Text(TEXT("CONTROLLER   Left stick fly   Bumpers rudder   RT/LT power"),46,532,.68f,Ink);
+        Text(TEXT("Right stick look in chase / cockpit    Click right stick to recenter"),46,555,.68f,Ink);
         Text(TEXT("1 expedition   2 explore   R reset   H hide   Alt+F4 quit"),46,578,.65f,Muted);
     }
     if(Pawn->CheckpointToast>0) {

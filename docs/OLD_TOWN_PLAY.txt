@@ -1,0 +1,23 @@
+KEY WEST | OLD TOWN AND THE HARBOUR
+
+Keep this Windows folder together. Open PlayKeyWest.cmd to start airborne,
+looking at the aircraft from behind. You have control as soon as the game opens.
+ComparePrevious.cmd starts a guided flypast over the preceding waterfront scenery.
+PlayKeyWestPerformance.cmd uses the lighter graphics preset.
+
+Use the left stick to bank and pitch. Pull back to climb. RT adds power, LT reduces
+it, and LB/RB control the rudder. Y changes the camera and Menu pauses.
+In manual flight, move the right stick to look around the cockpit or orbit the
+plane in chase view. Release to hold the view. Click the right stick to recenter.
+View (or T on the keyboard) starts the 30-second cockpit tour. Press A or Enter
+during the tour to take the controls. C changes camera. F2 hides the overlay.
+F4 switches the graphics preset. S/W control pitch, A/D bank, Q/E rudder,
+and Shift/Ctrl power. The game starts in a 1280 by 720 window.
+Press H for the controls and the current gamepad connection status.
+
+The flight uses original models and mapped footprints. Roofs, vegetation and
+water appearance draw on aerial imagery. Street façades and some building
+heights are interpretations. Credits and source records are in the included
+data folders. The cockpit chart uses map data from OpenStreetMap contributors
+under the Open Database License. Water colors are visual scenery and unsuitable
+for navigation.

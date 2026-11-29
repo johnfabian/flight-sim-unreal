@@ -34,6 +34,7 @@ class AERONAUT_API AFlightPawn : public APawn {
 public:
     AFlightPawn();
     virtual void BeginPlay() override;
+    virtual void PawnClientRestart() override;
     virtual void Tick(float DeltaSeconds) override;
     FlightSim::State Flight;
     float SmoothedFrameMs=16.67f;
@@ -70,11 +71,14 @@ private:
     UPROPERTY() TMap<FName,UStaticMeshComponent*> VisualParts;
     UPROPERTY() UMaterialInstanceDynamic* HorizonMaterial;
     FlightSim::Input LastInput;
+    FRotator FreeLook=FRotator::ZeroRotator;
     double BenchmarkClock=0;
     double BenchmarkLastWall=0;
     double BenchmarkStartWall=0;
     double BenchmarkWarmupWall=0;
     double BenchmarkMeasuredSimulation=0;
+    int32 FlypastCaptureFrame=-30;
+    bool CaptureFlypast=false;
     int32 BenchmarkPendingShot=-1;
     int32 BenchmarkShotSettleFrames=0;
     double BenchmarkShotTourTime=0;
@@ -91,6 +95,7 @@ private:
     void RunShowcaseChecks();
     void BuildWorld();
     void BuildAircraft();
+    void StartManualFlight();
     void UpdateCamera(float Dt);
     void NotifyCameraCut();
 };

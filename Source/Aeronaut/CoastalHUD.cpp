@@ -2,6 +2,7 @@
 #include "CoastalScene.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
+#include "Framework/Application/SlateApplication.h"
 void AFlightHUD::DrawCoastalHUD(AFlightPawn* Pawn) {
     const auto& S=Pawn->Flight; const auto T=Pawn->GetTelemetry(); using FlightSim::Status;
     const float Scale=FMath::Min(Canvas->SizeX/1280.f,Canvas->SizeY/720.f);
@@ -32,12 +33,18 @@ void AFlightHUD::DrawCoastalHUD(AFlightPawn* Pawn) {
     if(Pawn->ShowPerformance) Text(FString::Printf(TEXT("%.0f FPS  /  %.1f ms  /  DX11"),1000.f/FMath::Max(Pawn->SmoothedFrameMs,.01f),Pawn->SmoothedFrameMs),990,699,.65f,Warm);
     if(Tour) {
         Box(1040,83,209,2,Panel); Box(1040,83,209*Pawn->TourTime/FMath::Max(Scene->TourDuration,1.f),2,Warm);
+        Text(TEXT("A / ENTER   TAKE CONTROL"),1040,94,.72f,Warm);
     }
     if(Pawn->ShowHelp) {
-        Box(28,512,590,98,Panel);
-        Text(TEXT("S/W pitch   A/D bank   Q/E rudder   Shift/Ctrl power"),44,526,.75f,White);
-        Text(TEXT("Controller: left stick fly   LB/RB rudder   RT/LT power"),44,553,.72f,White);
+        Box(28,494,590,134,Panel);
+        Text(TEXT("S/W pitch   A/D bank   Q/E rudder   Shift/Ctrl power"),44,505,.75f,White);
+        Text(TEXT("Left stick bank / pitch (pull to climb)    LB/RB rudder    RT/LT power"),44,530,.68f,White);
+        Text(TEXT("Right stick look in chase / cockpit    Click right stick to recenter"),44,555,.68f,White);
         Text(TEXT("Enter/A start   R reset   T/View guided tour   Alt+F4 quit"),44,580,.68f,Muted);
+        if(FSlateApplication::IsInitialized()) {
+            const bool Connected=FSlateApplication::Get().IsGamepadAttached();
+            Text(Connected?TEXT("Gamepad connected"):TEXT("No gamepad detected"),44,605,.68f,Connected?White:Warm);
+        }
     }
     if(!Scene->AttributionLine1.IsEmpty() && (Pawn->ShowHelp || S.status!=Status::Flying)) {
         Box(650,538,600,64,Panel);
@@ -48,12 +55,15 @@ void AFlightHUD::DrawCoastalHUD(AFlightPawn* Pawn) {
     if(S.status!=Status::Flying) {
         Box(28,248,473,243,Panel); Box(28,248,473,2,Warm);
         FString Title=Scene->BriefingTitle; FString Sub=Scene->BriefingSubtitle;
-        if(S.status==Status::Paused) {Title=TEXT("Flight paused.");Sub=TEXT("Resume your flight, or take the guided tour.");}
+        if(S.status==Status::Paused) {Title=TEXT("Flight paused.");Sub=Tour?TEXT("P or Menu resumes the guided flyover."):TEXT("Resume when you are ready to fly.");}
         if(S.status==Status::Crashed) {Title=TEXT("Flight ended.");Sub=TEXT("Clear the terrain, buildings and water on your next flight.");}
         Text(Scene->BriefingLabel,51,273,.63f,Warm);
         Text(Title,50,306,1.7f,White); Text(Sub,51,353,.72f,Muted);
-        Text(Scene->StartLabel,51,401,.95f,White);
-        Text(FString::Printf(TEXT("T / VIEW     GUIDED FLYOVER - %.0f SECONDS"),Scene->TourDuration),51,436,.83f,Warm);
+        const FString Prompt=S.status==Status::Paused
+            ? (Tour?TEXT("ENTER / A    TAKE CONTROL"):TEXT("ENTER / A    RESUME FLIGHT"))
+            : Scene->StartLabel;
+        Text(Prompt,51,401,.95f,White);
+        Text(Tour?FString(TEXT("T / VIEW     RETURN TO BRIEFING")):FString::Printf(TEXT("T / VIEW     GUIDED FLYOVER - %.0f SECONDS"),Scene->TourDuration),51,436,.83f,Warm);
         Text(TEXT("STARTS AIRBORNE  /  ASSISTED FLIGHT"),51,470,.59f,Muted);
     }
 }

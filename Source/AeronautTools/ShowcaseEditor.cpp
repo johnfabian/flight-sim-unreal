@@ -88,9 +88,13 @@ bool UShowcaseEditor::AttachDetailBuildData(UObject* BuildData) {
     if(FApp::CanEverRender()) return false;
     UWorld* World=GEditor->GetEditorWorldContext().World();
     auto* Registry=Cast<UMapBuildDataRegistry>(BuildData);
-    if(!World || !World->PersistentLevel || !Registry ||
-       World->GetPathName()!=TEXT("/Game/KeyWestDetail/KeyWestDetail.KeyWestDetail") ||
-       Registry->GetPathName()!=TEXT("/Game/KeyWestDetail/KeyWestDetail_BuiltData.KeyWestDetail_BuiltData")) return false;
+    if(!World || !World->PersistentLevel || !Registry) return false;
+    const FString Map = World->GetOutermost()->GetName();
+    if(Map != TEXT("/Game/KeyWestDetail/KeyWestDetail") && Map != TEXT("/Game/KeyWestHarbour/KeyWestHarbour") &&
+       Map != TEXT("/Game/KeyWestWaterfront/KeyWestWaterfront") && Map != TEXT("/Game/KeyWestWaterfront/HarbourReference") &&
+       Map != TEXT("/Game/KeyWestOldTown/KeyWestOldTown") && Map != TEXT("/Game/KeyWestOldTown/WaterfrontReference")) return false;
+    const FString RegistryName = World->GetName() + TEXT("_BuiltData");
+    if(Registry->GetPathName() != Map + TEXT("_BuiltData.") + RegistryName) return false;
     ULevel* Level=World->PersistentLevel;
     // Never replace live/shared rendering resources. SaveAs leaves this
     // NonPIEDuplicateTransient pointer null; an existing isolated pointer is OK.

@@ -26,6 +26,10 @@ Sources include asphalt, forest floor, coastal rock, pine bark/branch and cloud 
 
 EpicGamesExt/PixelStreamingInfrastructure is a separately installed MIT-licensed dependency. Its upstream source and installed packages are not vendored here. Keep its upstream LICENSE when installing it; see [dependency instructions](Streaming/DEPENDENCIES.md).
 
+## Old Town street art sources
+
+The photographic shop interiors use CC0 photographs by Jenelle van Heerden and Sergej Majboroda at Poly Haven. The pedestrians use CC0 MakeHuman core assets. Each source record identifies the exact asset and how it was adapted. Copies of both records are included in the packaged game's Credits folder. [Shop photography](Art/StreetLife/retail_rooms.json) · [Pedestrian assets](Art/KeyWestPeople/README.md)
+
 ## Runtime redistributables
 
 The Windows download retains supplied engine/third-party runtime licenses and the Microsoft Visual C++ runtime installer. Those components are governed by their respective supplied terms, rather than a project-source license.

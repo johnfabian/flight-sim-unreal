@@ -33,7 +33,7 @@ class CommercialStreetTests(unittest.TestCase):
         self.assertEqual(frontage(reach=.28)[0].faces,[])
 
     def test_actual_vertices_fit_clearance_rotated_frontages_and_material_catalog(self):
-        allowed={shops.WOOD,shops.STUCCO,shops.CLOTH,shops.GLASS,shops.METAL}
+        allowed={shops.WOOD,shops.STUCCO,shops.CLOTH,shops.GLASS,shops.METAL,shops.ROOM,shops.SIGN}
         for reach in (.32,1.0,2.1):
             for options in [{},{'kind':'hotel','height':11.},{'kind':'warehouse','height':3.2},
                             {'pitched':True},{'zone':'new_town'}]:
@@ -56,9 +56,8 @@ class CommercialStreetTests(unittest.TestCase):
 
     def test_display_glass_recesses_and_clerestories_survive_from_the_street(self):
         g,f,_=frontage(pitched=True,key=3,detail=1)
-        windows=[face for face in g.faces if face[1]==shops.GLASS]
-        panes=[face for face in windows if face[0][0][2]>4.0]
-        self.assertGreaterEqual(len(panes),4)
+        windows=[face for face in g.faces if face[1] in (shops.GLASS,shops.ROOM)]
+        self.assertGreaterEqual(sum(mat==shops.ROOM for _,mat,_ in windows),2)
         for face,_,_ in windows:
             normal=cross(sub(face[1],face[0]),sub(face[2],face[0]))
             self.assertGreater(dot(normal,(*f.n,0)),0)
@@ -115,6 +114,32 @@ class CommercialStreetTests(unittest.TestCase):
             self.assertGreater(visible,18,(key,visible))
             self.assertGreater(glass,200,(key,glass))
             self.assertLess(sum(len(pts)-2 for pts,_,_ in added),475)
+
+    def test_one_photo_room_spans_each_transom_and_all_mullions(self):
+        for width in (1.2,3.6,10.5):
+            for k in range(12):
+                g=_Geometry()
+                f=_Facade(g,(0.,0.),(width+1.,0.))
+                shops._reveal(f,0.,width,.45,2.8,.23,.081,shops.CREAM,shops.GLAZING[0],3,True,k)
+                room,=[face for face in g.faces if face[1]==shops.ROOM]
+                points,_,(w,h,view)=room
+                self.assertEqual(len(points),4)
+                self.assertAlmostEqual(w*24.,points[1][0]-points[0][0])
+                self.assertAlmostEqual(h*6.,points[2][2]-points[0][2])
+                self.assertEqual(int(view*8)//4,int(k%3==1))
+                self.assertFalse(any(mat==shops.GLASS for _,mat,_ in g.faces))
+
+    def test_wall_signs_match_the_display_and_fit_above_the_canopy(self):
+        for key in range(15):
+            g,f,_=frontage(width=7.,height=4.8,key=key)
+            sign,=[(points,tint) for points,slot,tint in g.faces if slot==shops.SIGN]
+            points,(_,_,encoded)=sign
+            self.assertEqual(int(encoded*16)%3,key%3)
+            self.assertAlmostEqual(points[1][0]-points[0][0],4*(points[2][2]-points[0][2]))
+            self.assertLess(max(p[2] for p in points),6.8)
+            self.assertGreater(min(p[2] for p in points),5.)
+        g,_,_=frontage(height=2.8,width=6.)
+        self.assertFalse(any(slot==shops.SIGN for _,slot,_ in g.faces))
 
 
 if __name__=='__main__':

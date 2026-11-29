@@ -131,11 +131,16 @@ and vessels are modeled interpretations. Ordinary play requires no network servi
         if ($OldTown) {
             $newData = New-Item -ItemType Directory -Path (Join-Path $windows 'KeyWestOldTown-data') -Force
             Get-ChildItem -LiteralPath (Join-Path $art 'KeyWestOldTown/Data') | Copy-Item -Destination $newData.FullName -Recurse -Force
+            $credits = New-Item -ItemType Directory -Path (Join-Path $windows 'Credits') -Force
+            Copy-Item -LiteralPath (Join-Path $art 'KeyWestPeople/README.md') -Destination (Join-Path $credits.FullName 'Pedestrians.md') -Force
+            Copy-Item -LiteralPath (Join-Path $art 'StreetLife/retail_rooms.json') -Destination $credits.FullName -Force
             Copy-Item -LiteralPath (Join-Path $root 'docs/OLD_TOWN_PLAY.txt') -Destination (Join-Path $windows 'README.txt') -Force
             @('@echo off',('"%~dp0Aeronaut.exe" '+$map+' -AeronautManualFlight -OldTownScenery -dx11 -windowed -ResX=1280 -ResY=720 -AeronautPreset=Quality')) |
                 Set-Content -LiteralPath (Join-Path $windows 'VisitKeyWest.cmd') -Encoding ascii
             @('@echo off',('"%~dp0Aeronaut.exe" '+$map+' -AeronautManualFlight -OldTownPlace="Fleming Street" -dx11 -windowed -ResX=1280 -ResY=720 -AeronautPreset=Quality')) |
                 Set-Content -LiteralPath (Join-Path $windows 'VisitNeighborhoods.cmd') -Encoding ascii
+            @('@echo off',('"%~dp0Aeronaut.exe" '+$map+' -AeronautManualFlight -OldTownPlace="Greene Street | Sidewalk" -dx11 -windowed -ResX=1280 -ResY=720 -AeronautPreset=Quality %*')) |
+                Set-Content -LiteralPath (Join-Path $windows 'VisitStreetLife.cmd') -Encoding ascii
         }
     }
     return

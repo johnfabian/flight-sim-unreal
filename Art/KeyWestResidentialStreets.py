@@ -6,6 +6,7 @@ The layer contains a cut wall, recessed openings and open galleries. Underlying
 city-shell walls and collision are retained. All dimensions are in metres.
 """
 from KeyWestArchitecture import WALL_PALETTE
+import KeyWestPorchFurniture as porch_furniture
 
 
 REFERENCES = {
@@ -283,6 +284,9 @@ def _gallery(f,model,reach,kind,door,skin,col,key,tier,layout):
     for j in range(1,len(xs)-1):
         if abs(xs[j]-door)<.67:
             xs[j]=door+(.67 if door<xs[j] else -.67)
+    if tier==2 and form!='stoop':
+        for item in porch_furniture.plan(start,end,skin,post,door,key):
+            porch_furniture.model(f,item,platform_z,key)
     for floor,z in enumerate(tiers):
         f.box((start+end)/2,(porch+skin)/2,z-.072,end-start,porch-skin,.144,WOOD,deck_color)
         under=ground+3.05-.145 if stacked and floor==0 else roof_front-.10

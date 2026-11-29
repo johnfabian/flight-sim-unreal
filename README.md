@@ -6,6 +6,12 @@ Buildings and heights are inferred. The scenery remains a prototype with simplif
 
 ![Actual Key West gameplay](docs/screenshots/keywest-overview.png)
 
+## Visit Greene Street at sidewalk height
+
+Open **VisitStreetLife.cmd** in the newly packaged Windows folder to see people walking through Old Town. Use Xbox D-pad Right or keyboard V to visit the Bahama shutters on Truman Avenue. [Street footage, comparison pictures and Windows instructions](docs/STREET_LIFE.md)
+
+![Pedestrians on the Greene Street sidewalk in the Windows game](docs/screenshots/street-life-greene.jpg)
+
 ## Explore the neighborhoods
 
 The current source build adds 258 modeled street fronts and new wall, window and roof finishes across the island. Open **VisitNeighborhoods.cmd** in the built Windows folder to start on Fleming Street. Use **V** or **Xbox D-pad Right** to visit the other neighborhoods. [Matched game screenshots, street references and build instructions](docs/KEY_WEST_STREETS.md)

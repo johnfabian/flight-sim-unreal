@@ -13,4 +13,8 @@ try {
     if($LASTEXITCODE -ne 0) { throw 'Simulation test compilation failed.' }
     & (Join-Path $out 'simulation-tests.exe')
     if($LASTEXITCODE -ne 0) { throw 'Simulation checks failed.' }
+    & cl.exe /nologo /EHsc /std:c++17 /W4 (Join-Path $root 'Tests\pedestrian_gait.cpp') /Fe:pedestrian-gait-tests.exe
+    if($LASTEXITCODE -ne 0) { throw 'Pedestrian test compilation failed.' }
+    & (Join-Path $out 'pedestrian-gait-tests.exe')
+    if($LASTEXITCODE -ne 0) { throw 'Pedestrian motion checks failed.' }
 } finally { Pop-Location }

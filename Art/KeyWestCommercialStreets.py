@@ -3,8 +3,8 @@
 The City guide (printed p.7) shows Duval's projecting canopies, glazed shop
 fronts and cornices. The Petronia shop photograph shows transoms, battens and
 blade signs. Searstown's leasing photograph shows separate lengths of low green
-metal canopy and colonnades. These are district patterns, not surveyed tenants.
-No photographic pixels are exported.
+metal canopy and colonnades. They inform the district patterns. The shop names
+are illustrative. The display material adds the credited panoramas in Art/StreetLife.
 """
 import math
 
@@ -20,6 +20,10 @@ REFERENCES = {
 }
 
 WOOD, METAL, GLASS = 'KWQ_PaintedWood', 'KWQ_WeatheredMetal', 'KWQ_Glass'
+ROOM = 'KWS_ShopRoom'
+SIGN = 'KWS_PaintedSign'
+MATERIALS = {ROOM:dict(color=[1,1,1], vertex_color=True, roughness=.20),
+             SIGN:dict(color=[1,1,1], roughness=.69)}
 STUCCO, CLOTH = 'KWQ_Plaster', 'KWQ_Canvas'
 SHADOW = (.038,.043,.040)
 CREAM = (.67,.63,.50)
@@ -35,7 +39,7 @@ def _dim(tint, factor):
     return tuple(x*factor for x in tint)
 
 
-def _reveal(f,left,right,bottom,top,front,rear,trim,pane,divisions,display=False):
+def _reveal(f,left,right,bottom,top,front,rear,trim,pane,divisions,display=False,shop_key=0):
     """Build front casing, four deep reveals and two bands of actual glazing."""
     border=min(.096,(right-left)*.07,(top-bottom)*.06)
     l,r,b,t=left+border,right-border,bottom+border,top-border
@@ -49,8 +53,16 @@ def _reveal(f,left,right,bottom,top,front,rear,trim,pane,divisions,display=False
         f.face([(x,front,z),(outer[j][0],front,outer[j][1]),(c[0],front,c[1]),(a[0],front,a[1])],WOOD,trim)
         f.face([(a[0],front,a[1]),(c[0],front,c[1]),(c[0],rear,c[1]),(a[0],rear,a[1])],WOOD,_dim(trim,.60))
     rail=t-min(.32,(t-b)*.22)
-    _quad(f,l,r,rear,b,rail,GLASS,pane)
-    _quad(f,l,r,rear,rail,t,GLASS,_dim(pane,1.55))
+    if display:
+        # One room spans the transom and every mullion of this shop window.
+        # The linear vertex channels store pane dimensions and panorama view.
+        room=1 if shop_key%3==1 else 0
+        orientation=(shop_key//3)%4
+        encoded=(min((r-l)/24.,1.),min((t-b)/6.,1.),(room*4+orientation+.5)/8.)
+        _quad(f,l,r,rear,b,t,ROOM,encoded)
+    else:
+        _quad(f,l,r,rear,b,rail,GLASS,pane)
+        _quad(f,l,r,rear,rail,t,GLASS,_dim(pane,1.55))
     sash=front-.016 if display else rear+.014
     _quad(f,l,r,sash,rail-.031,rail+.031,WOOD,trim)
     for i in range(1,divisions):
@@ -207,8 +219,17 @@ def _store(f,m,key,detail,reach,style):
         _door(f,dl,dr,z,z+head,frame,back,trim,key+j+1)
         sill=z+(.48 if style=='timber_shop' else .30)
         divisions=max(1,min(5,round((wr-wl)/(1.45 if detail else 2.5))))
-        opening=_reveal(f,wl,wr,sill,z+head,frame,back,trim,GLAZING[(key+j)%len(GLAZING)],divisions,True)
+        opening=_reveal(f,wl,wr,sill,z+head,frame,back,trim,GLAZING[(key+j)%len(GLAZING)],divisions,True,key+j)
         _display(f,opening,back,frame,divisions,key+j,detail)
+        available=usable-head-.45
+        if detail and available>.32 and (j==0 or style=='shopping_arcade' and j%2==0):
+            height=min(.86,available,pitch*.84/4.)
+            w=height*4.
+            middle=(a+b)/2
+            lower=z+head+.25
+            f.box(middle,.107,lower+height*.5,w+.062,.10,height+.058,WOOD,_dim(trim,.63))
+            design=((key//17+j)%5)*3+(key+j)%3
+            _quad(f,middle-w*.5,middle+w*.5,.163,lower,lower+height,SIGN,(1.,1.,(design+.5)/16.))
         f.box((wl+wr)/2,frame-.023,sill-.045,wr-wl+.06,.075,.09,WOOD,trim)
         if style=='timber_shop' and detail:
             n=max(1,min(12,round((wr-wl)/.37)))

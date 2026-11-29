@@ -93,6 +93,18 @@ def course(scene,label,streets=()):
         view.set_editor_property('field_of_view',row['fov'])
         view.set_editor_property('place_name',row['name'])
         views.append(view)
+    if label=='KeyWestOldTown' and streets:
+        # Along the Greene sidewalk and across the shaded side gallery on Truman.
+        stops=[('Greene Street | Sidewalk',(-709.21,-3653.37,3.62),(-702.99,-3647.62,3.21),58.),
+               ('Truman Avenue | Bahama Shutters',(-936.240,-2092.101,3.980),(-933.804,-2107.381,4.640),70.)]
+        for name,eye,look,fov in stops:
+            view=u.CoastalCaptureView()
+            view.set_editor_property('world_camera',True)
+            view.set_editor_property('camera_location',v(eye))
+            view.set_editor_property('camera_target',v(look))
+            view.set_editor_property('field_of_view',fov)
+            view.set_editor_property('place_name',name)
+            views.append(view)
     scene.set_editor_property('capture_views',views)
     checked(scene.validate_tour(6000),'60 m obstacle clearance on the inland approach')
 
@@ -162,8 +174,20 @@ def author():
         if not catalog['pilot']:
             from oldtown_street_materials import oldtown_surface
             base,rough = oldtown_surface(mat,name,base,rough)
+            if name.startswith('KWP_'):
+                from oldtown_people_materials import finish
+                base,rough=finish(mat,name,base,rough,ROOT/'Art',DEST)
         return base,rough
     activate(levels,DEST+'/KeyWestOldTown',SOURCE)
+    # The sun's cascades cover the flying area. Trace a short distance at
+    # street scale to pick up shoe soles, porch slats and window casings.
+    sun,=[a for a in actors.get_all_level_actors() if isinstance(a,u.DirectionalLight)]
+    sun.light_component.set_editor_property('contact_shadow_length_in_ws',True)
+    sun.light_component.set_editor_property('contact_shadow_length',35.)
+    sun.light_component.set_editor_property('contact_shadow_casting_intensity',.78)
+    # Open-sky fill keeps faces and painted siding readable in the side streets.
+    sky,=[a for a in actors.get_all_level_actors() if isinstance(a,u.SkyLight)]
+    sky.light_component.set_intensity(.62)
     from keywest_city_surfaces import restore,install as install_city_surfaces
     restore(actors,DEST)
     mats = make_materials(catalog,DEST,old_town_surface)

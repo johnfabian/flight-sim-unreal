@@ -14,6 +14,10 @@ Open VisitNeighborhoods.cmd to start on Fleming Street. V or Xbox D-pad Right
 moves through Bahama Village, Duval, White Street, New Town and Stock Island.
 Use D-pad Left for Caroline Street and Lower Duval. F2 hides the labels.
 
+VisitStreetLife.cmd places you at the Greene Street curb to watch people walk
+past the shops. Use D-pad Right to see the Bahama shutters and garden walk on
+Truman Avenue. D-pad Left visits Stock Island. Y returns to your aircraft.
+
 Use the left stick to bank and pitch. Pull back to climb. RT adds power, LT reduces
 it, and LB/RB control the rudder. Y changes the camera and Menu pauses.
 In manual flight, move the right stick to look around the cockpit or orbit the

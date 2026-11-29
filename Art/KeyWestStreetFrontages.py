@@ -53,9 +53,9 @@ def building_use(b,model,street):
     return None
 
 
-def plan(scene,grounds):
+def plan(scene,grounds,safety=None):
     excluded=exclusions()
-    safety=_Safety(scene)
+    safety=safety or _Safety(scene)
     roads=[]
     index=_Grid()
     names=set().union(*(streets for _,_,streets in DISTRICTS))
@@ -127,15 +127,17 @@ def plan(scene,grounds):
 
 
 def on_frontage(points,record):
-    """Only peel legacy ornaments on this wall. Keep the base shell and ridge."""
-    q,r=record['q'],record['r']
-    f=_Facade(None,q,r)
-    for x,y,z in points:
-        dx,dy=x-q[0],y-q[1]
-        t,d=dx*f.u[0]+dy*f.u[1],dx*f.n[0]+dy*f.n[1]
-        if not (-.02<=t<=f.length+.02 and -.002<=d<=2.65):
-            return False
-    return True
+    """Only retire ornaments on the front and on explicitly rebuilt side walls."""
+    for wall in [record]+record.get('lot',{}).get('sides',[]):
+        f=_Facade(None,wall['q'],wall['r'])
+        for x,y,z in points:
+            dx,dy=x-f.q[0],y-f.q[1]
+            t,d=dx*f.u[0]+dy*f.u[1],dx*f.n[0]+dy*f.n[1]
+            if not (-.02<=t<=f.length+.02 and -.002<=d<=2.65):
+                break
+        else:
+            return True
+    return False
 
 
 def review_views(scene,records):
@@ -204,11 +206,15 @@ def review_views(scene,records):
 
 
 def build(scene,grounds,Batch,export):
-    import KeyWestCommercialStreets, KeyWestResidentialStreets
+    import KeyWestBuildingLots, KeyWestCommercialStreets, KeyWestResidentialStreets
     groups={}
     styles=Counter()
     records=[]
-    for row in plan(scene,grounds):
+    safety=_Safety(scene)
+    planned=plan(scene,grounds,safety)
+    lots=KeyWestBuildingLots.LotClearance(safety,grounds,planned)
+    lot_details=Counter()
+    for row in planned:
         b=scene['buildings'][row['index']]
         model=_model(b)
         model.update(street_reach_m=row['reach'],street_legacy_porch=False,street_use=row['use'])
@@ -220,11 +226,13 @@ def build(scene,grounds,Batch,export):
         style=artist.decorate(g,b,model,f,key,2)
         if not style or not g.faces:
             continue
+        lot,counts=KeyWestBuildingLots.decorate(g,row,model,style,key,lots)
+        lot_details.update(counts)
         tile=tile_for(b,256)
         batch=groups.setdefault(tile,Batch())
         for pts,mat,tint in g.faces:
             batch.face([(x-tile[0]*256,y-tile[1]*256,z) for x,y,z in pts],mat,tint)
-        records.append(dict(row,style=style,triangles=g.triangles))
+        records.append(dict(row,style=style,triangles=g.triangles,lot=lot))
         styles[style]+=1
     for (n,e),batch in sorted(groups.items()):
         export(tile_name('KWS_Frontages_',(n,e)),batch,position=(n*256,e*256,0),
@@ -232,4 +240,4 @@ def build(scene,grounds,Batch,export):
     if len(styles)<4 or len(records)<100:
         raise ValueError('Insufficient street architecture coverage: '+str(styles))
     return dict(frontages=records,styles=dict(styles),views=review_views(scene,records),
-                triangles=sum(r['triangles'] for r in records),tiles=len(groups))
+                triangles=sum(r['triangles'] for r in records),tiles=len(groups),lot_details=dict(lot_details))

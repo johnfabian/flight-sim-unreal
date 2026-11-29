@@ -17,6 +17,7 @@ import KeyWestTrumanHouse as truman
 import KeyWestPortPlaces as port
 import KeyWestPedestrians as people
 import KeyWestStreetFrontages as streets
+import KeyWestCommercialStreets as shops
 
 
 def generate():
@@ -24,7 +25,7 @@ def generate():
     blocks_only = '--old-town-blocks-only' in sys.argv
     scene = json.loads((ROOT/'Art/KeyWest/Data/scene.json').read_bytes())
     previous = json.loads((ROOT/'Art/KeyWestWaterfront/Exports/assets.json').read_bytes())
-    materials = {**previous['materials'],**buildings.MATERIALS,**street.MATERIALS,**people.MATERIALS}
+    materials = {**previous['materials'],**buildings.MATERIALS,**street.MATERIALS,**people.MATERIALS,**shops.MATERIALS}
     selected = buildings.PILOT_IDS if pilot else buildings.SELECTED_IDS
 
     def build(export):

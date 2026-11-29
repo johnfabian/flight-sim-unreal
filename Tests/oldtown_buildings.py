@@ -69,8 +69,10 @@ class OldTownBuildings(unittest.TestCase):
             self.assertGreater(nearest(faces,behind,inward),1.78)
             self.assertLess(nearest(faces,behind,inward),2.19)
             self.assertGreater(len({tint for _,slot,tint in faces if slot=='KWQ_PaintedWood'}),9)
-            secondary=[p for p,slot,_ in faces if slot=='KWO_RecessGlass']
+            glazing=[p for p,slot,_ in faces if slot=='KWO_RecessGlass']
+            secondary=[p for p in glazing if max(v[2] for v in p)-min(v[2] for v in p)>1.]
             self.assertEqual(len(secondary),2 if id=='way/878225346/0' else 3)
+            self.assertEqual(len(glazing)-len(secondary),int(id=='way/878225346/0'))
             # A clear transparent front must have real three-dimensional room
             # behind at least one upper corner, rather than a flat display panel.
             for p in secondary:

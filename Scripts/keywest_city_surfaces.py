@@ -4,7 +4,7 @@ The city's published historic design guidelines show metal shingle and V-crimp
 roofs, wood siding, divided-light sash and lime/stucco masonry. Finishes are
 original interpretations using the project's existing licensed PBR textures.
 
-Visual references (no external image pixels are included):
+Architectural references used to model the buildings:
 https://cityofkeywest-fl.gov/DocumentCenter/View/1551/HARC-Guidelines-PDF
 https://www.loc.gov/item/fl0148/
 https://www.loc.gov/pictures/item/2013634179/
@@ -19,6 +19,7 @@ SURFACES = {
     'KWQ_PaintedWood': 'Joinery', 'KWQ_Timber': 'Timber', 'KWQ_Limestone': 'Stone',
     'KWQ_Plaster': 'Stucco', 'KWQ_Glass': 'Glazing', 'KWQ_WeatheredMetal': 'Sheet',
     'KWO_StandingSeam': 'Sheet', 'KWQ_Canvas': 'Canvas',
+    'KWS_ShopRoom': 'RetailRoom', 'KWS_PaintedSign':'PaintedSign',
 }
 BUILDING_ROLES = {'block_building','historic_house','landmark_replacement'}
 
@@ -133,6 +134,14 @@ return max(float3(.002,.002,.002),paint*(.60+.37*grain)*wash*(1.-low*.27)
         prop(custom(mat,'return saturate(.40+.51*A.g);',{'A':arm},ft.CMOT_FLOAT1),mp.MP_ROUGHNESS)
         prop(arm,mp.MP_AMBIENT_OCCLUSION,'R')
         finish(mat)
+
+    from oldtown_shop_rooms import build_room,build_sign
+    room=make('RetailRoom')
+    build_room(room,folder)
+    finish(room)
+    sign=make('PaintedSign')
+    build_sign(sign,folder)
+    finish(sign)
 
     for name in ('CitySash','Glazing'):
         mat=make(name)

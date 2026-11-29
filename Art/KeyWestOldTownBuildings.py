@@ -183,6 +183,43 @@ def _sign(f,x,z,d,word,width,paint,max_height=.34):
                 f.face([(2*x-hx,d+.052,hz) for hx,hz in reversed(stroke_face)],WOOD,(.83,.73,.48))
 
 
+def _pastry_case(f,x,width,d,z):
+    """A low bakery counter with metal trays, layered filo and a brass case frame."""
+    f.box(x,d-.71,z+.23,width*.87,.49,.43,WOOD,(.34,.25,.16))
+    for j in range(4):
+        t=x+width*((j+.5)/4-.5)*.76
+        half=width*.091
+        f.box(t,d-.71,z+.463,half*2,.34,.030,IRON,(.48,.47,.39))
+        for edge in (-.16,.16):
+            f.box(t,d-.71+edge,z+.485,half*2,.018,.032,IRON,(.53,.48,.39))
+        for col in range(3):
+            for row in range(2):
+                cx=t+(col-1)*half*.58
+                cy=d-.71+(row-.5)*.135
+                sign=1 if (row+col)%2 else -1
+                points=[(cx-.051,cy-.046*sign),(cx+.056,cy-.042*sign),(cx+.032,cy+.052*sign)]
+                if sign<0: points.reverse()
+                bottom=z+.478
+                for thick,tint in ((.019,(.43,.23,.083)),(.017,(.235,.165,.061)),
+                                   (.024,(.66,.355,.103))):
+                    top=bottom+thick
+                    for i,(ax,ay) in enumerate(points):
+                        bx,by=points[(i+1)%3]
+                        f.face([(ax,ay,top),(bx,by,top),(bx,by,bottom),(ax,ay,bottom)],PLAIN,tint)
+                    bottom=top
+                f.face([(ax,ay,top) for ax,ay in reversed(points)],PLAIN,(.64,.37,.137))
+                f.box(cx+.013,cy,top+.004,.021,.015,.008,PLAIN,(.26,.27,.105))
+    for side in (-1,1):
+        t=x+side*width*.438
+        for y in (d-.95,d-.46):
+            f.box(t,y,z+.715,.023,.023,.55,IRON,(.43,.32,.15))
+        f.box(t,d-.705,z+.994,.028,.52,.028,IRON,(.43,.32,.15))
+    for y in (d-.95,d-.46):
+        f.box(x,y,z+.994,width*.89,.028,.028,IRON,(.43,.32,.15))
+    # Slender glazing catches the sky even inside the shaded gallery.
+    _quad(f,x-width*.435,x+width*.435,d-.46,z+.52,z+.978,'KWO_RecessGlass')
+
+
 def _room(f,x,width,d,z,h,pastry):
     """Handmade 2.1 m-deep display, open behind a transparent display pane."""
     far=d-2.10
@@ -213,12 +250,7 @@ def _room(f,x,width,d,z,h,pastry):
                     f.box(t,y,sz,width*.117,.24,.081,WOOD,color)
                     f.box(t,y+.01,sz+.025,width*.045,.25,.022,WOOD,(.58,.45,.26))
     if pastry:
-        f.box(x,d-.71,z+.23,width*.87,.49,.43,WOOD,(.34,.25,.16))
-        for j in range(4):
-            t=x+width*((j+.5)/4-.5)*.76
-            f.box(t,d-.71,z+.49,width*.18,.34,.046,IRON,(.48,.47,.39))
-            for j2 in range(3):
-                f.box(t+(j2-1)*.069,d-.69,z+.535,.064,.16,.052,WOOD,(.46,.22,.063))
+        _pastry_case(f,x,width,d,z)
     _quad(f,a,b,d+.018,z+.08,z+h-.08,'KWO_DisplayGlass',(.10,.15,.16))
 
 
@@ -292,10 +324,22 @@ def _portal(f,t,z,d,h,accent):
     width=1.18
     f.box(t,d-.20,z+h/2,width,.085,h,WOOD,(.11,.15,.13))
     _quad(f,t-.44,t+.44,d-.148,z+.94,z+h-.17,GLASS,(.021,.046,.047))
+    stile=tuple(c*.81 for c in accent)
+    for x in (t-.46,t+.46):
+        f.box(x,d-.132,z+(h+.77)/2,.047,.041,h-1.06,WOOD,stile)
+    f.box(t,d-.130,z+h-.44,.92,.038,.037,WOOD,stile)
+    f.box(t,d-.131,z+h-.315,.036,.039,.22,WOOD,stile)
+    for x in (t-.221,t+.221):
+        f.box(x,d-.143,z+.49,.38,.044,.58,WOOD,stile)
+        f.box(x,d-.111,z+.49,.315,.026,.505,WOOD,accent)
+    f.box(t,d-.132,z+.117,width-.13,.048,.115,IRON,(.29,.23,.15))
     for x in (t-width/2,t+width/2):
         f.box(x,d-.09,z+h/2,.10,.24,h+.12,WOOD,accent)
     f.box(t,d-.09,z+h+.045,width+.10,.24,.10,WOOD,accent)
-    f.box(t+.44,d-.083,z+1.03,.035,.10,.21,IRON,(.48,.37,.22))
+    f.box(t+.49,d-.131,z+1.02,.067,.048,.24,IRON,(.26,.20,.12))
+    for dz in (-.075,.075):
+        f.box(t+.49,d-.088,z+1.02+dz,.036,.092,.032,IRON,(.42,.32,.17))
+    f.box(t+.49,d-.039,z+1.02,.032,.030,.18,IRON,(.50,.39,.23))
     f.box(t,d-.04,z+.032,width,.30,.065,STONE,(.37,.32,.24))
 
 
@@ -318,7 +362,18 @@ def _projecting_canopy(f,l,r,depth,top,drop,material,palette,band=2.3):
         color=palette[i%len(palette)]
         f.face([(a,0,top),(b,0,top),(b,depth,top-drop),(a,depth,top-drop)][::-1],
                material,color)
-        _quad(f,a,b,depth,top-drop-.17,top-drop,material,color)
+        if material==CANVAS and band<.5:
+            # Sewn scallops hang below the front tube. Keep the crown within
+            # each stripe so the contrasting cloth panels join at the seams.
+            for k in range(4):
+                u,v=k/4,(k+1)/4
+                x0,x1=a+(b-a)*u,a+(b-a)*v
+                hem=top-drop-.11
+                f.face([(x0,depth,hem-.075*math.sin(math.pi*u)),
+                        (x1,depth,hem-.075*math.sin(math.pi*v)),
+                        (x1,depth,top-drop),(x0,depth,top-drop)],material,color)
+        else:
+            _quad(f,a,b,depth,top-drop-.17,top-drop,material,color)
     for side,t in enumerate((l,r)):
         triangle=[(t,0,top),(t,depth,top-drop),(t,0,top-drop)]
         f.face(triangle if side else triangle[::-1],material,palette[0])
@@ -494,6 +549,14 @@ def _frontage(f,ring,base,height,paint,accent,word,number,hero,second):
             _quad(f,mid+.61,b,d,floor,ceiling,WOOD,paint)
             doorh=min(2.22,ceiling-floor-.18)
             _quad(f,mid-.61,mid+.61,d,floor+doorh,ceiling,WOOD,paint)
+            if ceiling-floor-doorh>.45:
+                sill=floor+doorh+.14
+                top=ceiling-.085
+                _quad(f,mid-.53,mid+.53,d+.012,sill,top,GLASS,(.039,.068,.062))
+                for offset in (-.53,-.178,.178,.53):
+                    f.box(mid+offset,d+.035,(sill+top)/2,.043,.064,top-sill,WOOD,accent)
+                for edge in (sill,top):
+                    f.box(mid,d+.035,edge,1.11,.065,.052,WOOD,accent)
             _portal(f,mid,floor,d,doorh,accent)
         else:
             l,r=a+.20,b-.20

@@ -1,4 +1,5 @@
 #include "OldTownPedestrians.h"
+#include "PedestrianGait.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "GameFramework/PlayerController.h"
@@ -31,52 +32,41 @@ void AOldTownPedestrians::PreviewPose(float Seconds)
         const FVector Route = Walk.End-Walk.Start;
         const double Length = Route.Size2D();
         if (Length<1 || Walk.Speed<=0 || Walk.HeightScale<=0) continue;
-        const double Travel = Length/Walk.Speed;
-        constexpr double Turn = 1.25;
-        const double Leg = Travel+Turn;
-        const double Clock = FMath::Fmod(FMath::Max(0.,Seconds+Walk.Phase*2.*Leg),2.*Leg);
-        const bool Returning = Clock>=Leg;
-        const double Time = Returning ? Clock-Leg : Clock;
-        const double Progress = FMath::Min(1.,Time/Travel);
-        const double TurnAlpha = FMath::SmoothStep(0.,Turn,Time-Travel);
-        const FVector Ground = Walk.Start+Route*(Returning ? 1.-Progress : Progress);
-        const double Yaw = Route.Rotation().Yaw+(Returning ? 180. : 0.)+180.*TurnAlpha;
-        const FQuat Facing = FRotator(0,Yaw,0).Quaternion();
         const double Scale = Walk.HeightScale;
-        const double Blend = FMath::Clamp(FMath::Min(Time,Travel-Time)/.23,0.,1.);
-        // The planted ankle moves backward at ground speed for half of each stride.
-        const double Stride = 118.*Scale;
-        const double Cycle = FMath::Fmod(Progress*Length/Stride,1.);
-        const double Hip = 84.+1.4*Blend*FMath::Square(FMath::Sin(Cycle*UE_TWO_PI));
-        auto Pose = [&](int32 Part, FVector P, double Pitch)
+        const auto Gait = PedestrianGait::Sample(Seconds,Length,Walk.Speed,Scale,Walk.Phase);
+        const FVector Ground = Walk.Start+Route*Gait.Fraction;
+        const FQuat Facing = FRotator(0,Route.Rotation().Yaw+Gait.Yaw,0).Quaternion();
+        auto Pose = [&](int32 Part, const FVector& Position, const FQuat& Rotation)
         {
-            Poses[Part].Emplace(Facing*FRotator(Pitch,0,0).Quaternion(),Ground+Facing.RotateVector(P*Scale),FVector(Scale));
+            Poses[Part].Emplace(Facing*Rotation,Ground+Facing.RotateVector(Position*Scale),FVector(Scale));
         };
-        Pose(0,FVector(0,0,Hip),0.);
+        const FVector Pelvis(0,Gait.HipSway,Gait.HipHeight);
+        const FQuat Torso = FRotator(Gait.TorsoPitch,Gait.TorsoYaw,Gait.TorsoRoll).Quaternion();
+        Pose(0,Pelvis,Torso);
         for (int32 Side=0; Side<2; ++Side)
         {
             const double Sign = Side ? 1. : -1.;
-            const double Step = FMath::Fmod(Cycle+Side*.5,1.);
-            const bool Swing = Step>=.5;
-            const double U = Swing ? 2.*Step-1. : 2.*Step;
-            const double Extent = Stride/(4.*Scale);
-            const double X = Blend*Extent*(Swing ? -1.+2.*FMath::SmoothStep(0.,1.,U) : 1.-2.*U);
-            const double Lift = Swing ? 9.*Blend*FMath::Sin(U*UE_PI) : 0.;
-            const double Drop = Hip-7.4-Lift;
-            constexpr double Upper = 42., Lower = 40.;
-            const double Reach = FMath::Clamp(FMath::Sqrt(X*X+Drop*Drop),1.,Upper+Lower-.001);
-            const double Angle = FMath::Atan2(X,Drop)+FMath::Acos(FMath::Clamp((Reach*Reach+Upper*Upper-Lower*Lower)/(2.*Reach*Upper),-1.,1.));
-            const FVector Knee(Upper*FMath::Sin(Angle),Sign*9.3,Hip-Upper*FMath::Cos(Angle));
-            const double ShinAngle = FMath::RadiansToDegrees(FMath::Atan2(X-Knee.X,Knee.Z-7.4-Lift));
-            // Unreal's positive pitch rotates a downward-facing limb toward +X.
-            Pose(3,FVector(0,Sign*9.3,Hip),FMath::RadiansToDegrees(Angle));
-            Pose(4,Knee,ShinAngle);
-            Pose(5,FVector(X,Sign*9.3,7.4+Lift),0.);
-            const double ArmAngle = -19.*Blend*FMath::Cos(Step*UE_TWO_PI);
-            const double ArmRad = FMath::DegreesToRadians(ArmAngle);
-            const FVector Shoulder(0,Sign*20.2,Hip+46.);
-            Pose(1,Shoulder,ArmAngle);
-            Pose(2,Shoulder+FVector(29.*FMath::Sin(ArmRad),0,-29.*FMath::Cos(ArmRad)),ArmAngle+16.);
+            const auto& Foot = Gait.Shoes[Side];
+            const FVector Ankle(Foot.X,Foot.Y,Foot.Z);
+            const FVector Hip = Pelvis+FVector(0,Sign*9.3,0);
+            constexpr double Upper=PedestrianGait::ThighLength, Lower=PedestrianGait::ShinLength;
+            const FVector Target = Ankle-Hip;
+            const double Reach = Target.Size();
+            const FVector Axis = Target/Reach;
+            const double Along = (Reach*Reach+Upper*Upper-Lower*Lower)/(2.*Reach);
+            const FVector Bend = FVector::VectorPlaneProject(FVector::ForwardVector,Axis).GetSafeNormal();
+            const FVector Knee = Hip+Axis*Along+Bend*FMath::Sqrt(FMath::Max(0.,Upper*Upper-Along*Along));
+            // Each mesh is authored along -Z. Preserve its lateral axis while
+            // aiming at the joint, including the side shift of the planted leg.
+            Pose(3,Hip,FRotationMatrix::MakeFromZY(Hip-Knee,FVector::RightVector).ToQuat());
+            Pose(4,Knee,FRotationMatrix::MakeFromZY(Knee-Ankle,FVector::RightVector).ToQuat());
+            Pose(5,Ankle,FRotator(Foot.Pitch,Foot.Yaw,0).Quaternion());
+
+            const FVector Shoulder = Pelvis+Torso.RotateVector(FVector(0,Sign*20.2,46.));
+            const FQuat ArmRotation = Torso*FRotator(Gait.ArmPitch[Side],0,Sign*2.3).Quaternion();
+            const FVector Elbow = Shoulder+ArmRotation.RotateVector(FVector(0,0,-29.));
+            Pose(1,Shoulder,ArmRotation);
+            Pose(2,Elbow,ArmRotation*FRotator(Gait.ElbowFlex[Side],0,0).Quaternion());
         }
     }
     UInstancedStaticMeshComponent* Parts[] = {Body,Arm,Forearm,Thigh,Shin,Shoe};

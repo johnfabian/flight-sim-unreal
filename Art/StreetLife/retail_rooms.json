@@ -1,0 +1,20 @@
+{
+  "atlas": "RetailRooms.jpg",
+  "rows": [
+    {
+      "asset": "witsand_woolshop", "author": "Jenelle van Heerden",
+      "source": "https://polyhaven.com/a/witsand_woolshop",
+      "file": "https://dl.polyhaven.org/file/ph-assets/HDRIs/extra/Tonemapped%20JPG/witsand_woolshop.jpg",
+      "sha256": "b107f77bd05fc42d56897e4d568a5eb8e4316afc0400646a1971ac586da0e1d6"
+    },
+    {
+      "asset": "decor_shop", "author": "Sergej Majboroda",
+      "source": "https://polyhaven.com/a/decor_shop",
+      "file": "https://dl.polyhaven.org/file/ph-assets/HDRIs/extra/Tonemapped%20JPG/decor_shop.jpg",
+      "sha256": "e89978b2e8dcc1304a425e3eaf350ed0a49a0c5bf1bf13231398ec3cb337fcb2"
+    }
+  ],
+  "license": "CC0-1.0",
+  "license_url": "https://polyhaven.com/license",
+  "edits": "Resized the two tone-mapped panoramas into a single 2048 by 2048 sRGB atlas. Game windows project view rays into a finite room and sample the corresponding panorama. These are illustrative shop interiors."
+}

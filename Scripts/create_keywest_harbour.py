@@ -44,7 +44,8 @@ def mesh_import(spec, materials, art=ART, dest=DEST, bind_by_name=False):
     u.AssetToolsHelpers.get_asset_tools().import_asset_tasks([task])
     mesh = checked(u.load_asset(dest+'/Meshes/'+name),name)
     tree = spec['role']=='tree'
-    u.ShowcaseEditor.configure_geographic_mesh(mesh,spec['collision'],tree,not tree)
+    preserve=spec['role'] not in ('tree','pedestrian_part')
+    u.ShowcaseEditor.configure_geographic_mesh(mesh,spec['collision'],tree,preserve)
     slots = spec['materials']
     if bind_by_name:
         # Unreal preserves the old slot order on reimport and appends new slots.

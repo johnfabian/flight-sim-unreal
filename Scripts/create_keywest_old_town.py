@@ -25,7 +25,7 @@ VIEWS = [
 ]
 
 
-def course(scene,label):
+def course(scene,label,streets=()):
     spline = scene.tour
     spline.clear_spline_points(False)
     for point in ROUTE:
@@ -84,6 +84,14 @@ def course(scene,label):
         view.set_editor_property('field_of_view',fov)
         if label=='KeyWestOldTown':
             view.set_editor_property('place_name',name)
+        views.append(view)
+    for row in streets:
+        view=u.CoastalCaptureView()
+        view.set_editor_property('world_camera',True)
+        view.set_editor_property('camera_location',v(row['eye']))
+        view.set_editor_property('camera_target',v(row['look']))
+        view.set_editor_property('field_of_view',row['fov'])
+        view.set_editor_property('place_name',row['name'])
         views.append(view)
     scene.set_editor_property('capture_views',views)
     checked(scene.validate_tour(6000),'60 m obstacle clearance on the inland approach')
@@ -156,6 +164,8 @@ def author():
             base,rough = oldtown_surface(mat,name,base,rough)
         return base,rough
     activate(levels,DEST+'/KeyWestOldTown',SOURCE)
+    from keywest_city_surfaces import restore,install as install_city_surfaces
+    restore(actors,DEST)
     mats = make_materials(catalog,DEST,old_town_surface)
     scene = find_scene(actors)
     probes = [p for p in scene.collision_probes if not str(p.name).startswith('Old Town ')]
@@ -177,23 +187,23 @@ def author():
             if mesh:
                 existing.setdefault(mesh.get_name(),[]).append(actor)
     reconcile_empty_dock_tiles(existing,catalog['docks'].get('hidden_source_meshes',[]))
-    if catalog['pilot']:
-        retained={s['name'] for s in catalog['assets'] if s['role']=='block_replacement'}
-        for name,group in list(existing.items()):
-            if not name.startswith('KWQ_Filtered_') or name in retained:
-                continue
-            actor,=group
-            comp=actor.static_mesh_component
-            if not comp.static_mesh.get_path_name().startswith(DEST+'/Meshes/'):
-                continue
-            original=name.replace('KWQ_Filtered_','KWD_',1)
-            inherited=previous_tiles.get(original)
-            folder='KeyWestWaterfront' if inherited else ('KeyWestHarbour' if 'Roofscape' in original else 'KeyWestDetail')
-            mesh=checked(u.load_asset('/Game/'+folder+'/Meshes/'+(inherited or original)),original)
-            comp.set_static_mesh(mesh)
+    retained={s['name'] for s in catalog['assets'] if s['role']=='block_replacement'}
+    for name,group in list(existing.items()):
+        if not name.startswith('KWQ_Filtered_') or name in retained:
+            continue
+        actor,=group
+        comp=actor.static_mesh_component
+        if not comp.static_mesh.get_path_name().startswith(DEST+'/Meshes/'):
+            continue
+        original=name.replace('KWQ_Filtered_','KWD_',1)
+        inherited=previous_tiles.get(original)
+        folder='KeyWestWaterfront' if inherited else ('KeyWestHarbour' if 'Roofscape' in original else 'KeyWestDetail')
+        mesh=checked(u.load_asset('/Game/'+folder+'/Meshes/'+(inherited or original)),original)
+        comp.set_static_mesh(mesh)
+        if not original.startswith('KWD_City_'):
             comp.set_editor_property('override_materials',[])
-            del existing[name]
-            existing.setdefault(mesh.get_name(),[]).append(actor)
+        del existing[name]
+        existing.setdefault(mesh.get_name(),[]).append(actor)
     replacements={s['name']:s['metadata']['replaces_mesh'] for s in catalog['assets'] if s['role']=='landmark_replacement'}
     # Restore inherited landmarks when a reduced catalog is used on a full map.
     for name,source in [('KWO_CustomHouseApproach','KWQ_CustomHouse'),('KWO_PortAquarium','KWQ_Aquarium'),
@@ -266,9 +276,11 @@ def author():
                                catalog['crowd_models'].get('outfits',[]))
     from oldtown_water import author_water
     water = author_water(ROOT,actors,DEST)
-    course(scene,'KeyWestOldTown')
+    surfaces=install_city_surfaces(actors,DEST) if not catalog['pilot'] else {}
+    course(scene,'KeyWestOldTown',catalog['neighborhoods']['views'])
     checked(levels.save_current_level(),'Save Old Town map')
     evidence = dict(buildings=catalog['buildings'],houses=catalog['houses'],port=catalog['port'],walkers=people,street=catalog['street'],water=water,docks=catalog['docks'],
+                    city_surfaces=surfaces,neighborhoods=catalog['neighborhoods'],
                     route_m=ROUTE,length_m=scene.tour.get_spline_length()/100,tree_instances=len(trees))
     (EVIDENCE/'authored.json').write_text(json.dumps(evidence,indent=2))
     if not (catalog['pilot'] or catalog['blocks_only']):

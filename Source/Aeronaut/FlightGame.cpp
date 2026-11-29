@@ -66,7 +66,16 @@ void AFlightPawn::BeginPlay() {
             if(View.WorldCamera && !View.PlaceName.TrimStartAndEnd().IsEmpty()
                 && !View.CameraLocation.Equals(View.CameraTarget)) PlaceViews.Add(Index);
         }
-        if(FParse::Param(FCommandLine::Get(),TEXT("OldTownScenery"))) BrowsePlace(1);
+        FString RequestedPlace;
+        if(FParse::Value(FCommandLine::Get(),TEXT("OldTownPlace="),RequestedPlace)) {
+            const FString DistrictPrefix=RequestedPlace+TEXT(" | ");
+            const int32 Index=PlaceViews.IndexOfByPredicate([&](int32 ViewIndex) {
+                const FString& Name=CoastalScene->CaptureViews[ViewIndex].PlaceName;
+                return Name.Equals(RequestedPlace) || Name.StartsWith(DistrictPrefix);
+            });
+            if(Index!=INDEX_NONE) ShowPlace(Index);
+            else UE_LOG(LogTemp,Warning,TEXT("Unknown Old Town place: %s"),*RequestedPlace);
+        } else if(FParse::Param(FCommandLine::Get(),TEXT("OldTownScenery"))) BrowsePlace(1);
     }
 }
 void AFlightPawn::PawnClientRestart() {
@@ -119,8 +128,11 @@ void AFlightPawn::BrowsePlace(int32 Direction) {
     const bool Entering=PlaceIndex==INDEX_NONE;
     const int32 Next=Entering ? (Direction>0 ? 0 : PlaceViews.Num()-1)
         : (PlaceIndex+Direction+PlaceViews.Num())%PlaceViews.Num();
-    if(!CoastalScene->CaptureViews.IsValidIndex(PlaceViews[Next])) return;
-    if(Entering) {
+    ShowPlace(Next);
+}
+void AFlightPawn::ShowPlace(int32 Next) {
+    if(!PlaceViews.IsValidIndex(Next) || !CoastalScene->CaptureViews.IsValidIndex(PlaceViews[Next])) return;
+    if(PlaceIndex==INDEX_NONE) {
         FlightCameraBeforePlaces=Camera->GetComponentTransform();
         FlightFovBeforePlaces=Camera->FieldOfView;
     }

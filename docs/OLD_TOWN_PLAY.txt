@@ -10,6 +10,10 @@ pedestrians. During flight, V or Xbox D-pad Right opens the same landmark views.
 Press again to advance, or use D-pad Left to go back. C, Y, B or Backspace returns
 you to your aircraft. Your aircraft holds position while you look around.
 
+Open VisitNeighborhoods.cmd to start on Fleming Street. V or Xbox D-pad Right
+moves through Bahama Village, Duval, White Street, New Town and Stock Island.
+Use D-pad Left for Caroline Street and Lower Duval. F2 hides the labels.
+
 Use the left stick to bank and pitch. Pull back to climb. RT adds power, LT reduces
 it, and LB/RB control the rudder. Y changes the camera and Menu pauses.
 In manual flight, move the right stick to look around the cockpit or orbit the

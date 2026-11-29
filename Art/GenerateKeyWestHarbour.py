@@ -73,9 +73,12 @@ def export_scene(out, definitions, blend_name, build, prepare_export_mesh=None):
         copy.calc_loop_triangles()
         triangles = len(copy.loop_triangles)
         path = out/(name+'.fbx')
+        # Unreal samples the render buffer's vertex bytes directly. Street paints
+        # are authored as shader-linear albedos. Older asset roles use sRGB tints.
         bpy.ops.export_scene.fbx(filepath=str(path), use_selection=True, object_types={'MESH'},
             apply_unit_scale=True, apply_scale_options='FBX_SCALE_UNITS', axis_forward='X',
-            axis_up='Z', bake_space_transform=True, mesh_smooth_type='FACE', bake_anim=False)
+            axis_up='Z', bake_space_transform=True, mesh_smooth_type='FACE', bake_anim=False,
+            colors_type='LINEAR' if role=='street_frontages' else 'SRGB')
         obj.data = mesh
         bpy.data.meshes.remove(copy)
         obj.location = position

@@ -10,6 +10,14 @@ void AFlightHUD::DrawCoastalHUD(AFlightPawn* Pawn) {
     const FLinearColor White(.88f,.91f,.85f),Muted(.61f,.68f,.63f),Warm(.88f,.62f,.30f),Panel(.018f,.025f,.023f,.76f);
     auto Box=[&](float X,float Y,float W,float H,FLinearColor C){DrawRect(C,Ox+X*Scale,Oy+Y*Scale,W*Scale,H*Scale);};
     auto Text=[&](const FString& V,float X,float Y,float Size,FLinearColor C){DrawText(V,C,Ox+X*Scale,Oy+Y*Scale,GEngine->GetMediumFont(),Size*Scale,false);};
+    if(Pawn->GetPlaceIndex()!=INDEX_NONE) {
+        Box(28,561,835,133,Panel); Box(28,561,3,133,Warm);
+        Text(FString::Printf(TEXT("KEY WEST    /    %d OF %d"),Pawn->GetPlaceIndex()+1,Pawn->GetPlaceCount()),48,575,.70f,Warm);
+        Text(Pawn->GetPlaceName(),47,600,1.50f,White);
+        Text(TEXT("V / D-pad right   Next      D-pad left   Previous      C / Y or B / Backspace   Return to flight"),48,644,.71f,White);
+        Text(TEXT("F2   Hide HUD"),48,670,.65f,Muted);
+        return;
+    }
     Box(28,26,262,68,Panel); Box(28,26,2,68,Warm);
     Text(TEXT("A E R O N A U T"),44,35,1.25f,White);
     const auto* Scene=Pawn->CoastalScene;
@@ -29,6 +37,7 @@ void AFlightHUD::DrawCoastalHUD(AFlightPawn* Pawn) {
         Text(FString::Printf(TEXT("%04.0f FT MSL   /   %03.0f KTS"),T.AltitudeFeet,T.AirspeedKnots),42,660,.85f,White);
     }
     Text(TEXT("C / Y  CAMERA    T / VIEW  TOUR    P / MENU  PAUSE"),797,665,.63f,White);
+    if(Pawn->GetPlaceCount()>0) Text(TEXT("V / D-PAD RIGHT   EXPLORE KEY WEST"),797,639,.69f,Warm);
     Text(TEXT("F2  HIDE HUD    H  CONTROLS    F3  PERFORMANCE"),30,699,.55f,Muted);
     if(Pawn->ShowPerformance) Text(FString::Printf(TEXT("%.0f FPS  /  %.1f ms  /  DX11"),1000.f/FMath::Max(Pawn->SmoothedFrameMs,.01f),Pawn->SmoothedFrameMs),990,699,.65f,Warm);
     if(Tour) {

@@ -61,6 +61,12 @@ void AFlightPawn::BeginPlay() {
             UE_LOG(LogTemp,Display,TEXT("AERONAUT_MANUAL_FLIGHT_READY"));
         }
         if(FParse::Param(FCommandLine::Get(),TEXT("AeronautSelfTest"))) RunShowcaseChecks();
+        for(int32 Index=0; Index<CoastalScene->CaptureViews.Num(); ++Index) {
+            const auto& View=CoastalScene->CaptureViews[Index];
+            if(View.WorldCamera && !View.PlaceName.TrimStartAndEnd().IsEmpty()
+                && !View.CameraLocation.Equals(View.CameraTarget)) PlaceViews.Add(Index);
+        }
+        if(FParse::Param(FCommandLine::Get(),TEXT("OldTownScenery"))) BrowsePlace(1);
     }
 }
 void AFlightPawn::PawnClientRestart() {
@@ -87,6 +93,7 @@ void AFlightPawn::StartManualFlight() {
     Flight.status=Status::Flying;
 }
 void AFlightPawn::ResetFlight(bool Free) {
+    if(PlaceIndex!=INDEX_NONE) LeavePlaces();
     Flight=FlightSim::State{}; Flight.freeFlight=Free;
     Experience=EFlightExperience::Manual; TourTime=0;
     FreeLook=FRotator::ZeroRotator;
@@ -102,6 +109,34 @@ void AFlightPawn::NotifyCameraCut() {
     if(auto* PC=Cast<APlayerController>(GetController()))
         if(PC->PlayerCameraManager) PC->PlayerCameraManager->SetGameCameraCutThisFrame();
 }
+FString AFlightPawn::GetPlaceName() const {
+    if(!PlaceViews.IsValidIndex(PlaceIndex) || !CoastalScene
+        || !CoastalScene->CaptureViews.IsValidIndex(PlaceViews[PlaceIndex])) return {};
+    return CoastalScene->CaptureViews[PlaceViews[PlaceIndex]].PlaceName;
+}
+void AFlightPawn::BrowsePlace(int32 Direction) {
+    if(PlaceViews.IsEmpty()) return;
+    const bool Entering=PlaceIndex==INDEX_NONE;
+    const int32 Next=Entering ? (Direction>0 ? 0 : PlaceViews.Num()-1)
+        : (PlaceIndex+Direction+PlaceViews.Num())%PlaceViews.Num();
+    if(!CoastalScene->CaptureViews.IsValidIndex(PlaceViews[Next])) return;
+    if(Entering) {
+        FlightCameraBeforePlaces=Camera->GetComponentTransform();
+        FlightFovBeforePlaces=Camera->FieldOfView;
+    }
+    PlaceIndex=Next;
+    const auto& View=CoastalScene->CaptureViews[PlaceViews[PlaceIndex]];
+    Camera->SetWorldLocationAndRotation(View.CameraLocation,(View.CameraTarget-View.CameraLocation).Rotation());
+    Camera->SetFieldOfView(View.FieldOfView);
+    NotifyCameraCut();
+    UE_LOG(LogTemp,Display,TEXT("OLDTOWN_PLACE %d/%d %s"),PlaceIndex+1,PlaceViews.Num(),*View.PlaceName);
+}
+void AFlightPawn::LeavePlaces() {
+    Camera->SetWorldTransform(FlightCameraBeforePlaces);
+    Camera->SetFieldOfView(FlightFovBeforePlaces);
+    PlaceIndex=INDEX_NONE;
+    NotifyCameraCut();
+}
 void AFlightPawn::Tick(float Dt) {
     Super::Tick(Dt);
     SmoothedFrameMs=FMath::Lerp(SmoothedFrameMs,Dt*1000.f,1-FMath::Exp(-Dt*2));
@@ -109,15 +144,25 @@ void AFlightPawn::Tick(float Dt) {
     using FlightSim::Status;
     auto Press=[&](FKey K) { return PC->WasInputKeyJustPressed(K); };
     auto Down=[&](FKey K) { return PC->IsInputKeyDown(K); };
+    if(Press(EKeys::F2)) ShowHUD=!ShowHUD;
+    if(Press(EKeys::F3)) ShowPerformance=!ShowPerformance;
+    if(CoastalScene && Press(EKeys::F4)) ApplyShowcasePreset(true);
+    const bool ChangeCamera=Press(EKeys::C) || Press(EKeys::Gamepad_FaceButton_Top);
+    if(PlaceIndex!=INDEX_NONE && (ChangeCamera || Press(EKeys::BackSpace) || Press(EKeys::B)
+        || Press(EKeys::Gamepad_FaceButton_Right))) {
+        LeavePlaces();
+        return;
+    }
+    if(Press(EKeys::V) || Press(EKeys::Gamepad_DPad_Right) || Press(EKeys::Gamepad_DPad_Left)) {
+        BrowsePlace(Press(EKeys::Gamepad_DPad_Left) ? -1 : 1);
+    }
+    // Only the aircraft is held. The world keeps ticking traffic, water and pedestrians.
+    if(PlaceIndex!=INDEX_NONE) return;
     if(Press(EKeys::R)) ResetFlight(Flight.freeFlight);
     if(Press(EKeys::One)) ResetFlight(false);
     if(Press(EKeys::Two)) ResetFlight(true);
     if(Press(EKeys::H)) ShowHelp=!ShowHelp;
-    if(Press(EKeys::F2)) ShowHUD=!ShowHUD;
     if(CoastalScene && (Press(EKeys::T) || Press(EKeys::Gamepad_Special_Left))) ToggleGuidedTour();
-    if(Press(EKeys::F3)) ShowPerformance=!ShowPerformance;
-    if(CoastalScene && Press(EKeys::F4)) ApplyShowcasePreset(true);
-    const bool ChangeCamera=Press(EKeys::C) || Press(EKeys::Gamepad_FaceButton_Top);
     const bool CenterCamera=Press(EKeys::Gamepad_RightThumbstick);
     if(ChangeCamera) CameraMode=(CameraMode+1)%3;
     if(ChangeCamera || CenterCamera) { FreeLook=FRotator::ZeroRotator; NotifyCameraCut(); }

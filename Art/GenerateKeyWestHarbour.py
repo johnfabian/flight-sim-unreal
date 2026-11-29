@@ -43,6 +43,18 @@ def export_scene(out, definitions, blend_name, build, prepare_export_mesh=None):
             for loop in poly.loop_indices:
                 vertex.data[loop].color = (*tint,1)
                 uv.data[loop].uv = projected_uv(mesh.vertices[mesh.loops[loop].vertex_index].co, poly.normal)
+        if role=='pedestrian_part':
+            bm=bmesh.new()
+            bm.from_mesh(mesh)
+            bmesh.ops.remove_doubles(bm,verts=list(bm.verts),dist=.000001)
+            bm.normal_update()
+            for face in bm.faces:
+                face.smooth=True
+            for edge in bm.edges:
+                edge.smooth=edge.is_manifold and edge.calc_face_angle(0)<.85
+            bm.to_mesh(mesh)
+            bm.free()
+            mesh.update()
         obj = bpy.data.objects.new(name,mesh)
         bpy.context.collection.objects.link(obj)
         bpy.ops.object.select_all(action='DESELECT')

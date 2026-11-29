@@ -3,6 +3,13 @@
 #include <iostream>
 using namespace FlightSim;
 int main() {
+    assert(FlightStickResponse(0)==0 && FlightStickResponse(1)==1 && FlightStickResponse(-1)==-1);
+    for(int i=1;i<100;++i) {
+        const double stick=i/100.;
+        const double response=FlightStickResponse(stick);
+        assert(response>FlightStickResponse((i-1)/100.) && response<stick);
+        assert(FlightStickResponse(-stick)==-response);
+    }
     State s;
     Step(s,{},.05); assert(s.elapsed==0);
     s.status=Status::Flying;

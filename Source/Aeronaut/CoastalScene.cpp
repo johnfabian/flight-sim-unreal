@@ -29,6 +29,11 @@ bool ACoastalScene::ValidateTour(float MinimumClearance) const {
     }
     return true;
 }
+FVector ACoastalScene::TourLookTarget(float ElapsedSeconds) const {
+    if (LandmarkTransitionSeconds.Y <= LandmarkTransitionSeconds.X) return CockpitLandmark;
+    const double blend = FMath::SmoothStep(LandmarkTransitionSeconds.X, LandmarkTransitionSeconds.Y, double(ElapsedSeconds));
+    return FMath::Lerp(ApproachLandmark, CockpitLandmark, blend);
+}
 bool ACoastalScene::WithinBounds(FVector P) const {
     return !P.ContainsNaN() && P.Z>=180 && P.Z<=FlightBounds.Z && FMath::Abs(P.X)<=FlightBounds.X && FMath::Abs(P.Y)<=FlightBounds.Y;
 }

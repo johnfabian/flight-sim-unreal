@@ -7,6 +7,6 @@ public class Aeronaut : ModuleRules
         PublicDependencyModuleNames.AddRange(new string[] {
             "Core", "CoreUObject", "Engine", "InputCore", "ProceduralMeshComponent"
         });
-        PrivateDependencyModuleNames.AddRange(new string[] { "RHI", "RenderCore", "Renderer" });
+        PrivateDependencyModuleNames.AddRange(new string[] { "RHI", "RenderCore", "Renderer", "Slate", "SlateCore", "ApplicationCore" });
     }
 }

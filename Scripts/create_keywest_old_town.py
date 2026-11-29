@@ -1,0 +1,225 @@
+"""Save an inland flypast over the new blocks and a matching previous-scenery map."""
+import json
+from pathlib import Path
+import sys
+import unreal as u
+
+ROOT = Path(u.Paths.project_dir()).resolve()
+sys.path.insert(0,str(ROOT/'Scripts'))
+from create_keywest_harbour import mesh_import, v
+from create_keywest_waterfront import activate, make_materials
+from showcase_material_api import checked
+
+SOURCE = '/Game/KeyWestWaterfront/KeyWestWaterfront'
+DEST = '/Game/KeyWestOldTown'
+ART = ROOT/'Art/KeyWestOldTown'
+EVIDENCE = ROOT/'artifacts/keywest-old-town'
+OWNER = 'OldTownBlocks'
+ROUTE = [(-60,-4240,108),(-270,-3965,98),(-437,-3800,94),(-539,-3747,92),
+         (-642,-3751,92),(-757,-3762,96),(-894,-3806,100),(-1060,-3880,107)]
+VIEWS = [
+    ((-726,-3748,53),(-681,-3678,6),55),
+    ((-667,-3706,53),(-622,-3636,6),55),
+    ((-713.1,-3644.8,3.68),(-701.4,-3654.7,4.0),92),
+    ((-915,-4200,91),(-785,-3835,1),58),
+]
+
+
+def course(scene,label):
+    spline = scene.tour
+    spline.clear_spline_points(False)
+    for point in ROUTE:
+        spline.add_spline_point(v(point),u.SplineCoordinateSpace.WORLD,False)
+    spline.set_closed_loop(False,True)
+    scene.set_editor_property('tour_duration',30.)
+    scene.set_editor_property('track_cockpit_landmark',True)
+    scene.set_editor_property('cockpit_landmark',v((-649,-3653,11)))
+    scene.set_editor_property('approach_landmark',v((-737,-3741,16)))
+    scene.set_editor_property('landmark_transition_seconds',u.Vector2D(13,19))
+    scene.set_editor_property('evidence_subdirectory',label)
+    scene.set_editor_property('briefing_title','Old Town from the water')
+    scene.set_editor_property('briefing_subtitle','T / View starts the 30-second approach over Old Town.')
+    scene.set_editor_property('region_label','KEY WEST  /  OLD TOWN')
+    views = []
+    for eye,look,fov in VIEWS:
+        view = u.CoastalCaptureView()
+        view.set_editor_property('world_camera',True)
+        view.set_editor_property('camera_location',v(eye))
+        view.set_editor_property('camera_target',v(look))
+        view.set_editor_property('field_of_view',fov)
+        views.append(view)
+    # A level camera uses the real aircraft position and animated interior.
+    view = u.CoastalCaptureView()
+    view.set_editor_property('camera_mode',1)
+    view.set_editor_property('tour_seconds',17.)
+    view.set_editor_property('field_of_view',78.)
+    views.append(view)
+    waterline = u.CoastalCaptureView()
+    waterline.set_editor_property('world_camera',True)
+    waterline.set_editor_property('camera_location',v((-805,-3875,9)))
+    waterline.set_editor_property('camera_target',v((-794,-3846,.6)))
+    waterline.set_editor_property('field_of_view',60.)
+    views.append(waterline)
+    # The earlier museum captures used these exact lenses and poses.
+    for eye,look,fov in [((-785,-3810,48),(-737,-3742,12),55),((-762,-3776,10),(-735,-3742,6),62)]:
+        view = u.CoastalCaptureView()
+        view.set_editor_property('world_camera',True)
+        view.set_editor_property('camera_location',v(eye))
+        view.set_editor_property('camera_target',v(look))
+        view.set_editor_property('field_of_view',fov)
+        views.append(view)
+    scene.set_editor_property('capture_views',views)
+    checked(scene.validate_tour(6000),'60 m obstacle clearance on the inland approach')
+
+
+def find_scene(actors):
+    scene, = [actor for actor in actors.get_all_level_actors() if isinstance(actor,u.CoastalScene)]
+    return scene
+
+
+def add_foliage(actors,records):
+    groups = {}
+    for r in records:
+        groups.setdefault(r['asset'],[]).append(r)
+    for name,group in groups.items():
+        folder = 'KeyWestDetail' if name.startswith('KWD_') else 'KeyWestHarbour'
+        mesh = checked(u.load_asset(f'/Game/{folder}/Meshes/{name}'),name)
+        actor = actors.spawn_actor_from_class(u.InstancedScenery,u.Vector())
+        actor.set_actor_label('Old Town canopy '+name)
+        actor.set_editor_property('tags',[OWNER])
+        actor.set_editor_property('allow_density_scaling',True)
+        comp = actor.instances
+        comp.set_static_mesh(mesh)
+        comp.set_collision_enabled(u.CollisionEnabled.NO_COLLISION)
+        comp.set_cull_distances(110000,165000)
+        comp.add_instances([u.Transform(location=v(r['position_m']),rotation=u.Rotator(yaw=r['yaw_deg']),
+                                        scale=u.Vector(*r['scale'])) for r in group],False,False)
+        checked(comp.get_instance_count()==len(group),'Missing tree '+name)
+
+
+def reconcile_empty_dock_tiles(existing, hidden):
+    tag = 'OldTownEmptyDockTile'
+    seen = set()
+    for mesh, group in existing.items():
+        for actor in group:
+            tags = list(map(str,actor.tags))
+            suppress = mesh in hidden
+            if not suppress and tag not in tags:
+                continue
+            comp = actor.static_mesh_component
+            checked(len(group)==1 and comp.get_collision_enabled()==u.CollisionEnabled.NO_COLLISION,
+                    'Expected one decorative dock tile for '+mesh)
+            comp.set_visibility(not suppress)
+            comp.set_hidden_in_game(suppress)
+            actor.set_editor_property('tags',[t for t in tags if t!=tag]+([tag] if suppress else []))
+            if suppress:
+                seen.add(mesh)
+                u.log('AERONAUT_OLDTOWN_RETIRED_DOCK '+mesh)
+    checked(seen==set(hidden),'Missing obsolete dock tiles '+str(set(hidden)-seen))
+
+
+def author():
+    EVIDENCE.mkdir(parents=True,exist_ok=True)
+    for folder in ('','/Meshes','/Materials','/Textures'):
+        u.EditorAssetLibrary.make_directory(DEST+folder)
+    levels = u.get_editor_subsystem(u.LevelEditorSubsystem)
+    actors = u.get_editor_subsystem(u.EditorActorSubsystem)
+    activate(levels,DEST+'/WaterfrontReference',SOURCE)
+    course(find_scene(actors),'WaterfrontReference')
+    checked(levels.save_current_level(),'Save original scenery on new route')
+    if '-OldTownReferenceOnly' in u.SystemLibrary.get_command_line().split():
+        u.log('AERONAUT_OLDTOWN_REFERENCE_READY')
+        return
+    catalog = json.loads((ART/'Exports/assets.json').read_bytes())
+    from oldtown_building_materials import building_surface
+    def old_town_surface(mat,name,base,rough):
+        base,rough = building_surface(mat,name,base,rough)
+        if not catalog['pilot']:
+            from oldtown_street_materials import oldtown_surface
+            base,rough = oldtown_surface(mat,name,base,rough)
+        return base,rough
+    activate(levels,DEST+'/KeyWestOldTown',SOURCE)
+    mats = make_materials(catalog,DEST,old_town_surface)
+    scene = find_scene(actors)
+    probes = [p for p in scene.collision_probes if not str(p.name).startswith('Old Town ')]
+    probe_sites = {'way/878225346/0':('Old Town Greene Street shop',-694.3,-3653.6),
+                   'way/495332225/0':('Old Town Duval frontage',-648.6,-3586.9)}
+    previous = json.loads((ROOT/'Art/KeyWestWaterfront/Exports/assets.json').read_bytes())
+    previous_tiles = {entry['metadata']['replaces_mesh']:entry['name'] for entry in previous['assets']
+                      if entry['role']=='block_replacement'}
+    existing = {}
+    for actor in actors.get_all_level_actors():
+        if OWNER in map(str,actor.tags):
+            actors.destroy_actor(actor)
+        elif isinstance(actor,u.StaticMeshActor):
+            mesh = actor.static_mesh_component.get_editor_property('static_mesh')
+            if mesh:
+                existing.setdefault(mesh.get_name(),[]).append(actor)
+    reconcile_empty_dock_tiles(existing,catalog['docks'].get('hidden_source_meshes',[]))
+    if catalog['pilot'] and existing.get('KWO_CustomHouseApproach'):
+        museum, = existing['KWO_CustomHouseApproach']
+        original = checked(u.load_asset('/Game/KeyWestWaterfront/Meshes/KWQ_CustomHouse'),'Pilot museum')
+        museum.static_mesh_component.set_static_mesh(original)
+        museum.static_mesh_component.set_editor_property('override_materials',[])
+    for spec in catalog['assets']:
+        mesh = mesh_import(spec,mats,ART,DEST,bind_by_name=True)
+        if spec['role']=='landmark_replacement':
+            source = spec['metadata']['replaces_mesh']
+            matches = existing.get(spec['name'],[]) + existing.get(source,[])
+            checked(len(matches)==1,'Expected one museum actor for '+source)
+            actor = matches[0]
+            checked((actor.get_actor_location()-v(spec['position_m'])).length()<4.,'Museum pivot moved')
+            comp = actor.static_mesh_component
+            comp.set_static_mesh(mesh)
+            comp.set_editor_property('override_materials',[])
+            checked(any(p.target==actor for p in probes),'Museum collision probe lost its target')
+            continue
+        if spec['role']=='block_replacement':
+            original = spec['metadata']['replaces_mesh']
+            inherited = previous_tiles.get(original,original)
+            matches = existing.get(spec['name']) or existing.get(inherited) or existing.get(original,[])
+            checked(len(matches)==1,'Expected exactly one retained tile for '+original)
+            comp = matches[0].static_mesh_component
+            overrides = {str(s):comp.get_material(i) for i,s in enumerate(comp.get_material_slot_names())}
+            comp.set_static_mesh(mesh)
+            for i,s in enumerate(comp.get_material_slot_names()):
+                comp.set_material(i,checked(overrides.get(str(s)),'Missing original slot '+str(s)))
+            continue
+        actor = actors.spawn_actor_from_class(u.StaticMeshActor,v(spec['position_m']))
+        actor.set_editor_property('tags',[OWNER])
+        actor.set_actor_label(spec['name'])
+        comp = actor.static_mesh_component
+        comp.set_static_mesh(mesh)
+        comp.set_mobility(u.ComponentMobility.STATIC)
+        comp.set_collision_profile_name('BlockAll' if spec['collision'] else 'NoCollision')
+        comp.set_cull_distance(spec['metadata'].get('cull_distance_m',2300)*100)
+        site = probe_sites.get(spec['metadata'].get('osm_feature'))
+        if site:
+            label,n,e = site
+            probe = u.CoastalCollisionProbe()
+            probe.set_editor_property('name',label)
+            probe.set_editor_property('target',actor)
+            probe.set_editor_property('start',v((n,e,50)))
+            probe.set_editor_property('end',v((n,e,3.5)))
+            probes.append(probe)
+    scene.set_editor_property('collision_probes',probes)
+    trees = catalog['street']['foliage']
+    from oldtown_inherited_trees import reconcile
+    reconcile(actors,catalog['pilot'])
+    add_foliage(actors,trees)
+    from oldtown_water import author_water
+    water = author_water(ROOT,actors,DEST)
+    course(scene,'KeyWestOldTown')
+    checked(levels.save_current_level(),'Save Old Town map')
+    evidence = dict(buildings=catalog['buildings'],street=catalog['street'],water=water,docks=catalog['docks'],
+                    route_m=ROUTE,length_m=scene.tour.get_spline_length()/100,tree_instances=len(trees))
+    (EVIDENCE/'authored.json').write_text(json.dumps(evidence,indent=2))
+    if not (catalog['pilot'] or catalog['blocks_only']):
+        from install_oldtown_aircraft import install
+        install()
+    marker = 'AERONAUT_OLDTOWN_CORNER_READY' if catalog['pilot'] else 'AERONAUT_OLDTOWN_READY'
+    u.log('AERONAUT_OLDTOWN_BLOCKS_PREVIEW' if catalog['blocks_only'] else marker)
+
+
+if __name__=='__main__':
+    author()

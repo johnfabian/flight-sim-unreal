@@ -23,6 +23,16 @@ Art/KeyWestDetail/Data/
 Art/KeyWestDetail/Exports/
 Art/KeyWestDetail/Textures/
 Art/KeyWestDetail/Ground/
+Art/KeyWestHarbour/Data/
+Art/KeyWestHarbour/Exports/
+Art/KeyWestWaterfront/Exports/
+Art/KeyWestWaterfront/Data/WaterfrontSurveyMask.png
+Art/KeyWestWaterfront/Data/waterfront-traffic.json
+Art/KeyWestOldTown/Exports/
+Art/KeyWestOldTown/Data/OldTownWaterOptics.png
+Art/KeyWestOldTown/Data/water-optics.json
+Art/OldTownAircraft/Exports/
+Art/OldTownAircraft/Markings.png
 .env
 .env.*
 *.pem

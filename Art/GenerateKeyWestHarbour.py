@@ -1,0 +1,96 @@
+"""Blender entry point for the additional harbour meshes and editable scene."""
+import hashlib
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT/'Art'))
+import bpy
+import bmesh
+from mathutils import Matrix
+from GenerateKeyWest import projected_uv
+from GenerateKeyWestDetail import Batch, DOCK_MATERIALS
+import KeyWestArchitecture
+import KeyWestCanopy
+import KeyWestRoofscape
+import KeyWestHarbourDocks
+
+
+def export_scene(out, definitions, blend_name, build, prepare_export_mesh=None):
+    out.mkdir(parents=True, exist_ok=True)
+    bpy.ops.object.select_all(action='SELECT')
+    bpy.ops.object.delete(use_global=False)
+    bpy.context.scene.unit_settings.system = 'METRIC'
+    bpy.context.preferences.filepaths.save_version = 0
+    mats = {}
+    for name,spec in definitions.items():
+        m = bpy.data.materials.new(name)
+        m.diffuse_color = (*spec['color'],1)
+        mats[name] = m
+    assets = []
+
+    def export(name, batch, position=(0,0,0), collision=False, role='roofscape', **kwargs):
+        mesh = bpy.data.meshes.new(name)
+        mesh.from_pydata(batch.vertices, [], batch.faces)
+        mesh.update()
+        for slot in batch.slots:
+            mesh.materials.append(mats[slot])
+        vertex = mesh.color_attributes.new(name='Color', type='FLOAT_COLOR', domain='CORNER')
+        uv = mesh.uv_layers.new(name='UVMap')
+        for poly,slot,tint in zip(mesh.polygons,batch.face_slots,batch.colors):
+            poly.material_index = slot
+            for loop in poly.loop_indices:
+                vertex.data[loop].color = (*tint,1)
+                uv.data[loop].uv = projected_uv(mesh.vertices[mesh.loops[loop].vertex_index].co, poly.normal)
+        obj = bpy.data.objects.new(name,mesh)
+        bpy.context.collection.objects.link(obj)
+        bpy.ops.object.select_all(action='DESELECT')
+        obj.select_set(True)
+        bpy.context.view_layer.objects.active = obj
+        copy = mesh.copy()
+        obj.data = copy
+        copy.transform(Matrix.Diagonal((1,-1,1,1)))
+        bm = bmesh.new()
+        bm.from_mesh(copy)
+        bmesh.ops.reverse_faces(bm,faces=bm.faces)
+        bm.to_mesh(copy)
+        bm.free()
+        if prepare_export_mesh:
+            prepare_export_mesh(copy, role)
+        copy.calc_loop_triangles()
+        triangles = len(copy.loop_triangles)
+        path = out/(name+'.fbx')
+        bpy.ops.export_scene.fbx(filepath=str(path), use_selection=True, object_types={'MESH'},
+            apply_unit_scale=True, apply_scale_options='FBX_SCALE_UNITS', axis_forward='X',
+            axis_up='Z', bake_space_transform=True, mesh_smooth_type='FACE', bake_anim=False)
+        obj.data = mesh
+        bpy.data.meshes.remove(copy)
+        obj.location = position
+        bounds = [[f(p[i] for p in batch.vertices) for i in range(3)] for f in (min,max)]
+        assets.append(dict(name=name, role=role, position_m=list(position), materials=batch.slots,
+            bounds=bounds,collision=collision,triangles=triangles,
+            sha256=hashlib.sha256(path.read_bytes()).hexdigest(),metadata=kwargs.get('metadata',{})))
+
+    stats = build(export)
+    bpy.ops.wm.save_as_mainfile(filepath=str(out.parent/blend_name))
+    (out/'assets.json').write_text(json.dumps(dict(assets=assets,materials=definitions,**stats),indent=2))
+    return len(assets)
+
+
+def generate():
+    out = ROOT/'Art/KeyWestHarbour/Exports'
+    definitions = {**KeyWestArchitecture.MATERIALS, **KeyWestCanopy.MATERIALS, **DOCK_MATERIALS,
+                   **getattr(KeyWestRoofscape,'MATERIALS',{})}
+    def build(export):
+        scene = json.loads((ROOT/'Art/KeyWest/Data/scene.json').read_text())
+        stats = KeyWestRoofscape.build(scene,Batch,export)
+        fleet = json.loads((out.parent/'Data/fleet.json').read_text())
+        docks = KeyWestHarbourDocks.build(scene,fleet,Batch,export)
+        KeyWestCanopy.make_models(Batch,export)
+        return dict(architecture=stats,docks=docks)
+    print('AERONAUT_HARBOUR_ART_READY',export_scene(out,definitions,'KeyWestHarbour.blend',build))
+
+
+if __name__ == '__main__':
+    generate()

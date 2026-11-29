@@ -32,6 +32,11 @@ inline double Terrain(double x,double z) {
 }
 enum class Status { Briefing,Flying,Paused,Crashed,Complete };
 struct Input { double pitch=0,roll=0,yaw=0,throttle=0; };
+// Unreal has already applied the device dead zone. Keep small inputs live and
+// leave full stick authority available in either direction.
+inline double FlightStickResponse(double axis) {
+    return axis*(.55+.45*axis*axis);
+}
 struct State {
     Vec position{0,280,380},previous{0,280,380};
     double heading=0,pitch=0,roll=0,speed=67,throttle=.68,verticalSpeed=0,elapsed=0,distance=0;

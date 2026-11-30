@@ -16,6 +16,8 @@
 #include "HAL/FileManager.h"
 #include "UnrealClient.h"
 #include "CoastalScene.h"
+#include "KeyWestAirfield.h"
+#include "AirportWalker.h"
 #include "Kismet/GameplayStatics.h"
 
 AFlightGameMode::AFlightGameMode() { DefaultPawnClass=AFlightPawn::StaticClass(); HUDClass=AFlightHUD::StaticClass(); }
@@ -46,6 +48,7 @@ AFlightPawn::AFlightPawn() {
 void AFlightPawn::BeginPlay() {
     Super::BeginPlay();
     CoastalScene=Cast<ACoastalScene>(UGameplayStatics::GetActorOfClass(GetWorld(),ACoastalScene::StaticClass()));
+    Airfield=Cast<AKeyWestAirfield>(UGameplayStatics::GetActorOfClass(GetWorld(),AKeyWestAirfield::StaticClass()));
     if(!CoastalScene) BuildWorld();
     BuildAircraft(); ResetFlight(false);
     if(CoastalScene) {
@@ -53,7 +56,9 @@ void AFlightPawn::BeginPlay() {
         CaptureFlypast=CoastalScene->TrackCockpitLandmark && FParse::Param(FCommandLine::Get(),TEXT("WaterfrontFrames"));
         if(CaptureFlypast || (CoastalScene->TrackCockpitLandmark && FParse::Param(FCommandLine::Get(),TEXT("AeronautShots")))) ShowHUD=false;
         UE_LOG(LogTemp,Display,TEXT("AERONAUT_SHOWCASE_READY Parts=%d TourClearance=%s"),VisualParts.Num(),CoastalScene->ValidateTour()?TEXT("PASS"):TEXT("FAIL"));
-        if(FParse::Param(FCommandLine::Get(),TEXT("AeronautAutoTour"))) {
+        if(Airfield && (FParse::Param(FCommandLine::Get(),TEXT("AirportApproach")) || FParse::Param(FCommandLine::Get(),TEXT("AirportParking")))) {
+            StartAirportSession(FParse::Param(FCommandLine::Get(),TEXT("AirportParking")));
+        } else if(FParse::Param(FCommandLine::Get(),TEXT("AeronautAutoTour"))) {
             ToggleGuidedTour();
         } else if(FParse::Param(FCommandLine::Get(),TEXT("AeronautManualFlight"))) {
             CameraMode=0;
@@ -85,7 +90,7 @@ void AFlightPawn::PawnClientRestart() {
         PC->SetInputMode(FInputModeGameOnly()); PC->bShowMouseCursor=false;
         // Development builds inherit engine view-mode shortcuts on these game keys.
         if(PC->PlayerInput) PC->PlayerInput->DebugExecBindings.RemoveAll([](const FKeyBind& Bind) {
-            return Bind.Key==EKeys::F2 || Bind.Key==EKeys::F3 || Bind.Key==EKeys::F4;
+            return Bind.Key==EKeys::F2 || Bind.Key==EKeys::F3 || Bind.Key==EKeys::F4 || Bind.Key==EKeys::F6;
         });
     }
 }
@@ -102,6 +107,8 @@ void AFlightPawn::StartManualFlight() {
     Flight.status=Status::Flying;
 }
 void AFlightPawn::ResetFlight(bool Free) {
+    Gear={};
+    ExitBlockedSeconds=0;
     if(PlaceIndex!=INDEX_NONE) LeavePlaces();
     Flight=FlightSim::State{}; Flight.freeFlight=Free;
     Experience=EFlightExperience::Manual; TourTime=0;
@@ -117,6 +124,24 @@ void AFlightPawn::ResetFlight(bool Free) {
 void AFlightPawn::NotifyCameraCut() {
     if(auto* PC=Cast<APlayerController>(GetController()))
         if(PC->PlayerCameraManager) PC->PlayerCameraManager->SetGameCameraCutThisFrame();
+}
+void AFlightPawn::StartAirportSession(bool Parked) {
+    if(!Airfield || !CoastalScene) return;
+    ResetFlight(true);
+    CameraMode=0;
+    if(Parked) {
+        Flight.position={Airfield->ParkingStand.Y,Airfield->ElevationMeters+AirportFlight::GearHeight(),-Airfield->ParkingStand.X};
+        Flight.previous=Flight.position;
+        Flight.heading=PI;
+        Flight.speed=Flight.throttle=0;
+        Gear.grounded=true;
+    } else {
+        Flight=AirportFlight::MakeApproach(Airfield->GetRunway(),true);
+        Gear.approachAssist=true;
+    }
+    Flight.status=FlightSim::Status::Flying;
+    SetActorLocationAndRotation(ACoastalScene::ToWorld(Flight.position),FRotator(FMath::RadiansToDegrees(Flight.pitch),-FMath::RadiansToDegrees(Flight.heading),0));
+    UpdateCamera(1); NotifyCameraCut();
 }
 FString AFlightPawn::GetPlaceName() const {
     if(!PlaceViews.IsValidIndex(PlaceIndex) || !CoastalScene
@@ -159,6 +184,7 @@ void AFlightPawn::Tick(float Dt) {
     if(Press(EKeys::F2)) ShowHUD=!ShowHUD;
     if(Press(EKeys::F3)) ShowPerformance=!ShowPerformance;
     if(CoastalScene && Press(EKeys::F4)) ApplyShowcasePreset(true);
+    if(Airfield && (Press(EKeys::F6) || Press(EKeys::Gamepad_DPad_Up))) { StartAirportSession(false); return; }
     const bool ChangeCamera=Press(EKeys::C) || Press(EKeys::Gamepad_FaceButton_Top);
     if(PlaceIndex!=INDEX_NONE && (ChangeCamera || Press(EKeys::BackSpace) || Press(EKeys::B)
         || Press(EKeys::Gamepad_FaceButton_Right))) {
@@ -170,6 +196,12 @@ void AFlightPawn::Tick(float Dt) {
     }
     // Only the aircraft is held. The world keeps ticking traffic, water and pedestrians.
     if(PlaceIndex!=INDEX_NONE) return;
+    ExitBlockedSeconds=FMath::Max(0.f,ExitBlockedSeconds-Dt);
+    if(Airfield && AirportBoardFrame!=GFrameCounter && AirportFlight::CanPark(Flight,Gear) &&
+       (Press(EKeys::F) || Press(EKeys::Gamepad_FaceButton_Left))) {
+        if(AAirportWalker::TryExit(*this)) return;
+        ExitBlockedSeconds=3.f;
+    }
     if(Press(EKeys::R)) ResetFlight(Flight.freeFlight);
     if(Press(EKeys::One)) ResetFlight(false);
     if(Press(EKeys::Two)) ResetFlight(true);
@@ -178,8 +210,8 @@ void AFlightPawn::Tick(float Dt) {
     const bool CenterCamera=Press(EKeys::Gamepad_RightThumbstick);
     if(ChangeCamera) CameraMode=(CameraMode+1)%3;
     if(ChangeCamera || CenterCamera) { FreeLook=FRotator::ZeroRotator; NotifyCameraCut(); }
-    if(Press(EKeys::Gamepad_FaceButton_Left) && Flight.status!=Status::Flying) ResetFlight(!Flight.freeFlight);
-    if(Press(EKeys::Enter) || Press(EKeys::SpaceBar) || Press(EKeys::Gamepad_FaceButton_Bottom)) {
+    if(Press(EKeys::Gamepad_FaceButton_Left) && Flight.status!=Status::Flying && !Gear.grounded) ResetFlight(!Flight.freeFlight);
+    if(Press(EKeys::Enter) || (Press(EKeys::SpaceBar) && !Gear.grounded) || Press(EKeys::Gamepad_FaceButton_Bottom)) {
         StartManualFlight();
     }
     if(Press(EKeys::P) || Press(EKeys::Escape) || Press(EKeys::Gamepad_Special_Right)) {
@@ -212,13 +244,19 @@ void AFlightPawn::Tick(float Dt) {
     LastInput=Input;
     // Fixed-size substeps preserve game speed at 20-30 FPS; discard long hitch time.
     double Remaining=FMath::Min(double(Dt),.25);
+    const bool Brake=Down(EKeys::SpaceBar) || Down(EKeys::Gamepad_FaceButton_Right);
     if(CoastalScene && Experience==EFlightExperience::GuidedTour) {
         if(CaptureFlypast) TourTime=FMath::Max(0,FlypastCaptureFrame)/15.0;
         UpdateGuidedTour(CaptureFlypast?0.f:Dt);
     }
     else while(Remaining>1e-7) {
         const double Step=FMath::Min(Remaining,1.0/120.0);
-        if(CoastalScene) FlightSim::Step(Flight,Input,Step,[&](const FlightSim::State& A,const FlightSim::State& B){return CoastalScene->Collides(A,B,this);});
+        if(CoastalScene && Airfield) {
+            AirportFlight::Step(Flight,Gear,Input,Step,Brake,Airfield->GetRunway(),
+                [this](const FlightSim::Vec& P){return Airfield->SurfaceAt(P);},
+                [this](const FlightSim::State& A,const FlightSim::State& B){return CoastalScene->Collides(A,B,this);});
+        }
+        else if(CoastalScene) FlightSim::Step(Flight,Input,Step,[&](const FlightSim::State& A,const FlightSim::State& B){return CoastalScene->Collides(A,B,this);});
         else FlightSim::Step(Flight,Input,Step);
         Remaining-=Step;
     }
@@ -226,6 +264,7 @@ void AFlightPawn::Tick(float Dt) {
     if(Flight.checkpoint>PreviousCheckpoint) { CheckpointToast=3.f; OnCheckpointPassed(Flight.checkpoint,Flight.score); }
     SetActorLocation(FlightGeometry::Position(Flight.position.x,Flight.position.y,Flight.position.z));
     SetActorRotation(FRotator(FMath::RadiansToDegrees(Flight.pitch),-FMath::RadiansToDegrees(Flight.heading),0));
+    if(Airfield) Airfield->UpdateWheelContact(Flight);
     Aircraft->SetRelativeRotation(FRotator(0,0,-FMath::RadiansToDegrees(Flight.roll)));
     if(Flight.status==Status::Flying || Flight.status==Status::Briefing) PropAngle+=Dt*(1700+Flight.throttle*3600);
     Propeller->SetRelativeRotation(FRotator(0,0,PropAngle));

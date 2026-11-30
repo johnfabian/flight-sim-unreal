@@ -6,6 +6,10 @@ Buildings and heights are inferred. The scenery remains a prototype with simplif
 
 ![Actual Key West gameplay](docs/screenshots/keywest-overview.png)
 
+## Land and walk at Key West International
+
+In the Windows package built from the current source, open **LandAtKeyWest.cmd** for an assisted approach to runway 27, or **ParkAtKeyWest.cmd** to start at the GA stand. Land, brake, step out with **Xbox X / keyboard F**, walk into the pilot lounge, then board the same aircraft and take off. [Airport controls, scenery and Windows checks](docs/KEY_WEST_AIRPORT.md)
+
 ## Visit Greene Street at sidewalk height
 
 Open **VisitStreetLife.cmd** in the newly packaged Windows folder to see people walking through Old Town. Use Xbox D-pad Right or keyboard V to visit the Bahama shutters on Truman Avenue. [Street footage, comparison pictures and Windows instructions](docs/STREET_LIFE.md)

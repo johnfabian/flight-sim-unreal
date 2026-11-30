@@ -99,7 +99,7 @@ void AFlightPawn::ToggleGuidedTour() {
     UpdateGuidedTour(0); SetActorLocation(ACoastalScene::ToWorld(Flight.position)); UpdateCamera(1); NotifyCameraCut();
 }
 void AFlightPawn::RunShowcaseChecks() {
-    const auto SavedFlight=Flight; const auto SavedExperience=Experience; const auto SavedTime=TourTime;
+    const auto SavedFlight=Flight; const auto SavedGear=Gear; const auto SavedExperience=Experience; const auto SavedTime=TourTime;
     bool All=true; FString Results=TEXT("{\"checks\":["); int Count=0;
     auto Test=[&](const TCHAR* Name,bool Pass) {
         if(Count++) Results+=TEXT(","); All&=Pass;
@@ -165,7 +165,7 @@ void AFlightPawn::RunShowcaseChecks() {
     LastInput.pitch=.5; LastInput.roll=1; LastInput.yaw=1; UpdateRealisticAircraft();
     auto Trailing=[&](const TCHAR* Part){return VisualParts.FindChecked(Part)->GetRelativeTransform().TransformVector(FVector(-20,0,0));};
     Test(TEXT("Control surfaces follow pilot commands"),Trailing(TEXT("AileronLeft")).Z<0 && Trailing(TEXT("AileronRight")).Z>0 && Trailing(TEXT("ElevatorLeft")).Z>0 && Trailing(TEXT("Rudder")).Y<0);
-    Flight=SavedFlight; Experience=SavedExperience; TourTime=SavedTime;
+    Flight=SavedFlight; Gear=SavedGear; Experience=SavedExperience; TourTime=SavedTime;
     Results+=FString::Printf(TEXT("],\"passed\":%s}"),All?TEXT("true"):TEXT("false"));
     const FString Folder=FPaths::Combine(FPaths::ProjectSavedDir(),TEXT("Benchmarks"),CoastalScene->EvidenceSubdirectory); IFileManager::Get().MakeDirectory(*Folder,true);
     FFileHelper::SaveStringToFile(Results,*FPaths::Combine(Folder,TEXT("ShowcaseChecks.json")));

@@ -6,9 +6,11 @@ param(
     [string]$EngineRoot = $env:UE_ROOT,
     [switch]$Waterfront,
     [switch]$OldTown,
+    [ValidateSet('Approach','Parking')][string]$Airport,
     [switch]$Reference
 )
 $ErrorActionPreference = 'Stop'
+if ($Airport -and (!$OldTown -or $Reference -or $Action -ne 'Play')) { throw 'Choose airport starts with OldTown Play.' }
 $root = Split-Path $PSScriptRoot -Parent
 $project = Join-Path $root 'Aeronaut.uproject'
 if ($OldTown -and $Waterfront) { throw 'Choose one edition.' }
@@ -37,7 +39,7 @@ if ($Action -eq 'Generate') {
     }
     $blender = Join-Path $root 'Tools/blender-4.5.15-windows-x64/blender.exe'
     $generators = @("Generate$edition.py")
-    if ($OldTown) { $generators += 'GenerateOldTownAircraft.py' }
+    if ($OldTown) { $generators += 'GenerateOldTownAircraft.py','KeyWestAirportExport.py' }
     foreach ($generator in $generators) {
         & $blender --background --threads 2 --factory-startup --python-exit-code 1 --python (Join-Path $art $generator)
         if ($LASTEXITCODE -ne 0) { throw "Blender export failed in $generator." }
@@ -61,6 +63,14 @@ if ($Action -eq 'Prepare') {
         -not (Select-String -LiteralPath $log -SimpleMatch $ready -Quiet)) {
         throw "Harbour authoring failed. See $log."
     }
+    if ($OldTown) {
+        $airportLog = Join-Path $evidence 'prepare-airport.log'
+        $airportScript = Join-Path $PSScriptRoot 'create_keywest_airport.py'
+        & $cmdEditor $project -run=pythonscript "-script=$airportScript" -nullrhi -unattended -nop4 -nosplash "-abslog=$airportLog" @limits
+        if ($LASTEXITCODE -ne 0 -or !(Select-String -LiteralPath $airportLog -SimpleMatch 'AERONAUT_AIRPORT_READY' -Quiet)) {
+            throw "Airport authoring failed. See $airportLog."
+        }
+    }
     return
 }
 if ($Action -eq 'Package') {
@@ -68,6 +78,13 @@ if ($Action -eq 'Package') {
     if (-not (Test-Path -LiteralPath $mapFile) -or -not (Test-Path -LiteralPath $prepared) -or
         -not (Select-String -LiteralPath $prepared -SimpleMatch $ready -Quiet)) {
         throw 'Finish Harbour Prepare before packaging.'
+    }
+    if ($OldTown) {
+        # The saved map carries these names in its Unreal package name table.
+        $mapNames=[Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($mapFile))
+        if (!$mapNames.Contains('KeyWestAirfield') -or !$mapNames.Contains('KeyWestAirportGenerated')) {
+            throw 'The saved Old Town map has no playable airport. Run OldTown Prepare.'
+        }
     }
     $uat = Join-Path $EngineRoot 'Engine/Build/BatchFiles/RunUAT.bat'
     $maps = "$map+/Game/KeyWestDetail/KeyWestDetail+/Game/KeyWest/KeyWest+/Game/Showcase/CoastalShowcase+/Game/Aeronaut/FlightMap"
@@ -129,9 +146,14 @@ and vessels are modeled interpretations. Ordinary play requires no network servi
         @('@echo off',('"%~dp0Aeronaut.exe" /Game/'+$edition+'/'+$referenceWorld+' -AeronautAutoTour -dx11 -windowed -ResX=1280 -ResY=720 -AeronautPreset=Quality')) |
             Set-Content -LiteralPath (Join-Path $windows 'ComparePrevious.cmd') -Encoding ascii
         if ($OldTown) {
+            foreach ($start in @(@('LandAtKeyWest.cmd','AirportApproach'),@('ParkAtKeyWest.cmd','AirportParking'))) {
+                @('@echo off',('"%~dp0Aeronaut.exe" '+$map+' -'+$start[1]+' -dx11 -windowed -ResX=1280 -ResY=720 -AeronautPreset=Quality %*')) |
+                    Set-Content -LiteralPath (Join-Path $windows $start[0]) -Encoding ascii
+            }
             $newData = New-Item -ItemType Directory -Path (Join-Path $windows 'KeyWestOldTown-data') -Force
             Get-ChildItem -LiteralPath (Join-Path $art 'KeyWestOldTown/Data') | Copy-Item -Destination $newData.FullName -Recurse -Force
             $credits = New-Item -ItemType Directory -Path (Join-Path $windows 'Credits') -Force
+            Copy-Item -LiteralPath (Join-Path $art 'KeyWestAirport/README.md') -Destination (Join-Path $credits.FullName 'KeyWestAirport.md') -Force
             Copy-Item -LiteralPath (Join-Path $art 'KeyWestPeople/README.md') -Destination (Join-Path $credits.FullName 'Pedestrians.md') -Force
             Copy-Item -LiteralPath (Join-Path $art 'StreetLife/retail_rooms.json') -Destination $credits.FullName -Force
             Copy-Item -LiteralPath (Join-Path $root 'docs/OLD_TOWN_PLAY.txt') -Destination (Join-Path $windows 'README.txt') -Force
@@ -149,6 +171,7 @@ and vessels are modeled interpretations. Ordinary play requires no network servi
 if (-not (Test-Path -LiteralPath $game)) { throw 'Run Harbour Package before launching.' }
 $arguments = @($map,'-dx11','-windowed','-ResX=1280','-ResY=720','-nosplash',"-AeronautPreset=$Preset")
 if ($Action -eq 'Play') {
+    if ($Airport) { $arguments += "-Airport$Airport" }
     if ($playMode) { $arguments += $playMode }
     Start-Process -FilePath $game -ArgumentList $arguments -WorkingDirectory $windows
     return

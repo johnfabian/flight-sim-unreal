@@ -43,3 +43,5 @@ Art/OldTownAircraft/Markings.png
 *.dmp
 Config/*Private*.ini
 Config/*Local*.ini
+
+Art/KeyWestAirport/Exports/

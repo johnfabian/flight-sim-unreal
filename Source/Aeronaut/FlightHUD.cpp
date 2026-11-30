@@ -7,11 +7,14 @@
 
 void AFlightHUD::DrawHUD() {
     Super::DrawHUD();
+    if(!Canvas) return;
     if(auto* Walker=Cast<AAirportWalker>(GetOwningPawn())) {
-        if(Canvas) DrawAirportWalkHUD(Walker);
+        if(const auto* Plane=Walker->GetParkedAircraft(); Plane && Plane->ShowHelp) DrawControlsScreen(*Plane);
+        else DrawAirportWalkHUD(Walker);
         return;
     }
-    auto* Pawn=Cast<AFlightPawn>(GetOwningPawn()); if(!Pawn || !Canvas) return;
+    auto* Pawn=Cast<AFlightPawn>(GetOwningPawn()); if(!Pawn) return;
+    if(Pawn->ShowHelp) { DrawControlsScreen(*Pawn); return; }
     if(!Pawn->ShowHUD) return;
     if(Pawn->CoastalScene) { DrawCoastalHUD(Pawn); return; }
     const auto& S=Pawn->Flight; using FlightSim::Status;
@@ -64,15 +67,8 @@ void AFlightHUD::DrawHUD() {
     Instrument(820,TEXT("HEADING"),FString::Printf(TEXT("%03.0f"),Heading),TEXT("DEG"));
     Text(TEXT("C / Y   CAMERA"),1051,635,.7f,Ink);
     Text(TEXT("P / MENU   PAUSE"),1051,658,.65f,Muted);
-    Text(TEXT("H  CONTROLS    F3  PERFORMANCE"),33,700,.54f,Muted);
+    Text(TEXT("D-PAD DOWN / H   CONTROLS     F3   PERFORMANCE"),33,697,.66f,Muted);
     if(Pawn->ShowPerformance) Text(FString::Printf(TEXT("%.0f FPS  /  %.1f ms  /  DX11"),1000.f/FMath::Max(Pawn->SmoothedFrameMs,.01f),Pawn->SmoothedFrameMs),980,700,.61f,Gold);
-    if(Pawn->ShowHelp) {
-        Box(30,498,610,110,Panel);
-        Text(TEXT("KEYBOARD   S/W pitch   A/D bank   Q/E rudder   Shift/Ctrl power"),46,510,.68f,Ink);
-        Text(TEXT("CONTROLLER   Left stick fly   Bumpers rudder   RT/LT power"),46,532,.68f,Ink);
-        Text(TEXT("Right stick look in chase / cockpit    Click right stick to recenter"),46,555,.68f,Ink);
-        Text(TEXT("1 expedition   2 explore   R reset   H hide   Alt+F4 quit"),46,578,.65f,Muted);
-    }
     if(Pawn->CheckpointToast>0) {
         Box(460,120,360,62,Panel);
         Text(TEXT("CHECKPOINT CLEARED"),480,131,1.05f,Gold);

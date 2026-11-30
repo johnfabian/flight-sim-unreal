@@ -20,7 +20,6 @@ public:
     UFUNCTION(BlueprintPure, Category="Aeronaut|Airport") float DistanceToAircraftMeters() const;
     AFlightPawn* GetParkedAircraft() const { return ParkedAircraft; }
     bool IsWalkPaused() const { return bWalkPaused; }
-    bool IsHelpShown() const { return bHelpShown; }
     virtual void Tick(float DeltaSeconds) override;
     virtual void PawnClientRestart() override;
 protected:
@@ -31,7 +30,6 @@ private:
     UPROPERTY(Transient) TArray<TObjectPtr<UBoxComponent>> ParkedCollision;
     bool bAwaitInteractRelease = true;
     bool bWalkPaused = false;
-    bool bHelpShown = false;
     double PreferredExitSide = -1.;
 
     void AddParkedCollision();

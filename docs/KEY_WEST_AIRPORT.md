@@ -4,6 +4,7 @@ Open **LandAtKeyWest.cmd** for a short final to runway 27. Leave the sticks cent
 
 | Action | Xbox controller | Keyboard and mouse |
 | --- | --- | --- |
+| Show or hide all controls | D-pad Down | H |
 | Restart on final to runway 27 | D-pad Up while in the aircraft | F6 |
 | Add or reduce power | RT / LT | Shift / Ctrl |
 | Steer on the ground | Left stick sideways or LB / RB | A / D or Q / E |

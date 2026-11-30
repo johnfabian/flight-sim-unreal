@@ -169,7 +169,7 @@ float AAirportWalker::DistanceToAircraftMeters() const
 
 bool AAirportWalker::CanBoard() const
 {
-    if (bWalkPaused || !IsValid(ParkedAircraft) || !GetCharacterMovement()->IsMovingOnGround()) return false;
+    if (bWalkPaused || !IsValid(ParkedAircraft) || ParkedAircraft->ShowHelp || !GetCharacterMovement()->IsMovingOnGround()) return false;
     FCollisionQueryParams Query(SCENE_QUERY_STAT(AirportBoard), false, this);
     Query.AddIgnoredActor(ParkedAircraft);
     const FVector Position = GetActorLocation();
@@ -222,12 +222,17 @@ void AAirportWalker::Tick(float DeltaSeconds)
     Super::Tick(DeltaSeconds);
     auto* Player = Cast<APlayerController>(GetController());
     if (!Player || !IsValid(ParkedAircraft)) return;
+    if (ParkedAircraft->HandleControlsScreen(*Player, true))
+    {
+        ConsumeMovementInputVector();
+        GetCharacterMovement()->StopMovementImmediately();
+        return;
+    }
     auto Press = [Player](FKey Key) { return Player->WasInputKeyJustPressed(Key); };
     auto Down = [Player](FKey Key) { return Player->IsInputKeyDown(Key); };
     auto Axis = [Player](FKey Key) { return Player->GetInputAnalogKeyState(Key); };
 
     if (Press(EKeys::F2)) ParkedAircraft->ShowHUD = !ParkedAircraft->ShowHUD;
-    if (Press(EKeys::H) || Press(EKeys::Gamepad_DPad_Up)) bHelpShown = !bHelpShown;
     if (Press(EKeys::P) || Press(EKeys::Escape) || Press(EKeys::Gamepad_Special_Right)) SetWalkPaused(!bWalkPaused);
     else if (bWalkPaused && (Press(EKeys::Enter) || Press(EKeys::Gamepad_FaceButton_Bottom))) SetWalkPaused(false);
     static const bool bBackground = FParse::Param(FCommandLine::Get(), TEXT("unattended"))

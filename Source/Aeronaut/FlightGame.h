@@ -45,6 +45,7 @@ public:
     uint64 AirportBoardFrame=MAX_uint64;
     float ExitBlockedSeconds=0;
     void StartAirportSession(bool Parked);
+    bool HandleControlsScreen(APlayerController& Player, bool Walking=false);
     float SmoothedFrameMs=16.67f;
     int CameraMode=0;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Aeronaut|HUD") bool ShowHelp=false;
@@ -125,6 +126,7 @@ public:
     virtual void DrawHUD() override;
     void DrawCoastalHUD(AFlightPawn* Pawn);
     void DrawAirportWalkHUD(AAirportWalker* Walker);
+    void DrawControlsScreen(const AFlightPawn& Plane);
 };
 
 UCLASS()

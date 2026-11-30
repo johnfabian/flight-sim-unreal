@@ -3,7 +3,6 @@
 #include "KeyWestAirfield.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
-#include "Framework/Application/SlateApplication.h"
 void AFlightHUD::DrawCoastalHUD(AFlightPawn* Pawn) {
     const auto& S=Pawn->Flight; const auto T=Pawn->GetTelemetry(); using FlightSim::Status;
     const float Scale=FMath::Min(Canvas->SizeX/1280.f,Canvas->SizeY/720.f);
@@ -16,7 +15,7 @@ void AFlightHUD::DrawCoastalHUD(AFlightPawn* Pawn) {
         Text(FString::Printf(TEXT("KEY WEST    /    %d OF %d"),Pawn->GetPlaceIndex()+1,Pawn->GetPlaceCount()),48,575,.70f,Warm);
         Text(Pawn->GetPlaceName(),47,600,1.50f,White);
         Text(TEXT("V / D-pad right   Next      D-pad left   Previous      C / Y or B / Backspace   Return to flight"),48,644,.71f,White);
-        Text(TEXT("F2   Hide HUD"),48,670,.65f,Muted);
+        Text(TEXT("D-pad Down / H   Controls      F2   Hide HUD"),48,670,.72f,Muted);
         return;
     }
     Box(28,26,262,68,Panel); Box(28,26,2,68,Warm);
@@ -66,7 +65,7 @@ void AFlightHUD::DrawCoastalHUD(AFlightPawn* Pawn) {
     }
     Text(TEXT("C / Y  CAMERA    T / VIEW  TOUR    P / MENU  PAUSE"),797,665,.63f,White);
     if(Pawn->GetPlaceCount()>0) Text(TEXT("V / D-PAD RIGHT   EXPLORE KEY WEST"),797,639,.69f,Warm);
-    if(Pawn->Airfield && !Tour && !Pawn->ShowHelp) {
+    if(Pawn->Airfield && !Tour) {
         FString Hint;
         if(Pawn->Gear.grounded) {
             if(Pawn->ExitBlockedSeconds>0)
@@ -83,24 +82,13 @@ void AFlightHUD::DrawCoastalHUD(AFlightPawn* Pawn) {
         }
         Box(28,591,740,29,Panel); Text(Hint,42,597,.69f,Warm);
     }
-    Text(TEXT("F2  HIDE HUD    H  CONTROLS    F3  PERFORMANCE"),30,699,.55f,Muted);
+    Text(TEXT("D-PAD DOWN / H   CONTROLS      F2   HIDE HUD      F3   PERFORMANCE"),30,696,.69f,Muted);
     if(Pawn->ShowPerformance) Text(FString::Printf(TEXT("%.0f FPS  /  %.1f ms  /  DX11"),1000.f/FMath::Max(Pawn->SmoothedFrameMs,.01f),Pawn->SmoothedFrameMs),990,699,.65f,Warm);
     if(Tour) {
         Box(1040,83,209,2,Panel); Box(1040,83,209*Pawn->TourTime/FMath::Max(Scene->TourDuration,1.f),2,Warm);
         Text(TEXT("A / ENTER   TAKE CONTROL"),1040,94,.72f,Warm);
     }
-    if(Pawn->ShowHelp) {
-        Box(28,494,590,134,Panel);
-        Text(TEXT("S/W pitch   A/D bank   Q/E rudder   Shift/Ctrl power"),44,505,.75f,White);
-        Text(TEXT("Left stick bank / pitch (pull to climb)    LB/RB rudder    RT/LT power"),44,530,.68f,White);
-        Text(TEXT("Right stick look in chase / cockpit    Click right stick to recenter"),44,555,.68f,White);
-        Text(TEXT("Enter/A start   R reset   T/View guided tour   Alt+F4 quit"),44,580,.68f,Muted);
-        if(FSlateApplication::IsInitialized()) {
-            const bool Connected=FSlateApplication::Get().IsGamepadAttached();
-            Text(Connected?TEXT("Gamepad connected"):TEXT("No gamepad detected"),44,605,.68f,Connected?White:Warm);
-        }
-    }
-    if(!Scene->AttributionLine1.IsEmpty() && (Pawn->ShowHelp || S.status!=Status::Flying)) {
+    if(!Scene->AttributionLine1.IsEmpty() && S.status!=Status::Flying) {
         Box(650,538,600,64,Panel);
         Text(Scene->AttributionLine1,665,548,.72f,White);
         Text(Scene->AttributionLine2,665,577,.68f,Muted);

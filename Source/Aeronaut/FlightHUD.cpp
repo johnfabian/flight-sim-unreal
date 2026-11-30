@@ -1,4 +1,5 @@
 #include "FlightGame.h"
+#include "AirportWalker.h"
 #include "FlightGeometry.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
@@ -6,6 +7,10 @@
 
 void AFlightHUD::DrawHUD() {
     Super::DrawHUD();
+    if(auto* Walker=Cast<AAirportWalker>(GetOwningPawn())) {
+        if(Canvas) DrawAirportWalkHUD(Walker);
+        return;
+    }
     auto* Pawn=Cast<AFlightPawn>(GetOwningPawn()); if(!Pawn || !Canvas) return;
     if(!Pawn->ShowHUD) return;
     if(Pawn->CoastalScene) { DrawCoastalHUD(Pawn); return; }

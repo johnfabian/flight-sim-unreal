@@ -4,6 +4,7 @@
 #include "GameFramework/Pawn.h"
 #include "GameFramework/HUD.h"
 #include "FlightSimulation.h"
+#include "AirportFlightModel.h"
 #include "FlightGame.generated.h"
 class UProceduralMeshComponent;
 class UCameraComponent;
@@ -12,6 +13,8 @@ class UStaticMesh;
 class UStaticMeshComponent;
 class UMaterialInstanceDynamic;
 class ACoastalScene;
+class AKeyWestAirfield;
+class AAirportWalker;
 class FShowcaseResolutionProbe;
 UENUM(BlueprintType)
 enum class EFlightExperience : uint8 { Manual,GuidedTour };
@@ -37,6 +40,11 @@ public:
     virtual void PawnClientRestart() override;
     virtual void Tick(float DeltaSeconds) override;
     FlightSim::State Flight;
+    UPROPERTY() AKeyWestAirfield* Airfield=nullptr;
+    AirportFlight::GearState Gear;
+    uint64 AirportBoardFrame=MAX_uint64;
+    float ExitBlockedSeconds=0;
+    void StartAirportSession(bool Parked);
     float SmoothedFrameMs=16.67f;
     int CameraMode=0;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Aeronaut|HUD") bool ShowHelp=false;
@@ -116,6 +124,7 @@ class AERONAUT_API AFlightHUD : public AHUD {
 public:
     virtual void DrawHUD() override;
     void DrawCoastalHUD(AFlightPawn* Pawn);
+    void DrawAirportWalkHUD(AAirportWalker* Walker);
 };
 
 UCLASS()

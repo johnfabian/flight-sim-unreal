@@ -5,6 +5,22 @@ looking at the aircraft from behind. You have control as soon as the game opens.
 ComparePrevious.cmd starts a guided flypast over the preceding waterfront scenery.
 PlayKeyWestPerformance.cmd uses the lighter graphics preset.
 
+LandAtKeyWest.cmd starts a short final to runway 27. Leave the sticks centered
+for an assisted landing. During ordinary flight use F6 or Xbox D-pad Up to
+restart the approach. ParkAtKeyWest.cmd starts beside the general aviation lounge.
+
+Hold Space or Xbox B to brake. A/D or the left stick steer on pavement.
+Shift/Ctrl or RT/LT adjust power. Come to a full stop and press F or Xbox X
+to step out. Walk with WASD or the left stick, and look with the mouse or the
+right stick. Walk back to a cabin door and press F or X to reboard. On foot,
+R or Xbox View returns you beside the aircraft if you lose your bearings.
+
+Leaving GA 1, make a slow left U-turn away from the lounge at 4–5 knots.
+Follow the yellow line north across the apron toward A3 at about 8 knots.
+Stop at the pair of solid yellow hold lines. Continue up A3 and turn left
+onto the runway centreline for runway 27. Add full power, then hold S or
+pull the left stick back as the airspeed passes 74 knots.
+
 Open VisitKeyWest.cmd to begin at the Greene Street storefronts and watch the
 pedestrians. During flight, V or Xbox D-pad Right opens the same landmark views.
 Press again to advance, or use D-pad Left to go back. C, Y, B or Backspace returns

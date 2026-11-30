@@ -69,13 +69,13 @@ void AFlightPawn::BuildWorld() {
         for(int K=0;K<4;++K) Clouds.Ellipsoid(P+FVector(0,K*10000,Random.FRandRange(-1500,1500)),FVector(10000,16000,6500),Color(TEXT("F4F0E3")),10,6);
     }
     Make(TEXT("Clouds"),Clouds);
-    Mesh Airfield;
-    Airfield.Box(Position(-870,13.5,-70),FVector(54000,4500,80),Color(TEXT("505C5A")));
-    for(int J=0;J<13;++J) Airfield.Box(Position(-870,14,-310+J*40),FVector(1800,200,12),Color(TEXT("F3E9D0")));
-    Airfield.Box(Position(-960,25,-120),FVector(7000,6500,2400),Color(TEXT("B5B3A0")));
-    Airfield.Box(Position(-945,35,75),FVector(1000,1000,4600),Color(TEXT("EEE6D3")));
-    Airfield.Box(Position(-945,61,75),FVector(2200,2200,1200),Color(TEXT("35565B")));
-    Make(TEXT("Airfield"),Airfield);
+    Mesh IslandAirstrip;
+    IslandAirstrip.Box(Position(-870,13.5,-70),FVector(54000,4500,80),Color(TEXT("505C5A")));
+    for(int J=0;J<13;++J) IslandAirstrip.Box(Position(-870,14,-310+J*40),FVector(1800,200,12),Color(TEXT("F3E9D0")));
+    IslandAirstrip.Box(Position(-960,25,-120),FVector(7000,6500,2400),Color(TEXT("B5B3A0")));
+    IslandAirstrip.Box(Position(-945,35,75),FVector(1000,1000,4600),Color(TEXT("EEE6D3")));
+    IslandAirstrip.Box(Position(-945,61,75),FVector(2200,2200,1200),Color(TEXT("35565B")));
+    Make(TEXT("Airfield"),IslandAirstrip);
     for(int J=0;J<8;++J) {
         Mesh Ring; Ring.Ring(FlightSim::GateRadius*100,240,Color(TEXT("FFB569")));
         auto* R=Make(*FString::Printf(TEXT("Gate%d"),J),Ring);

@@ -1,5 +1,6 @@
 #include "FlightGame.h"
 #include "CoastalScene.h"
+#include "KeyWestAirfield.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "Framework/Application/SlateApplication.h"
@@ -23,8 +24,35 @@ void AFlightHUD::DrawCoastalHUD(AFlightPawn* Pawn) {
     const auto* Scene=Pawn->CoastalScene;
     Text(Scene->RegionLabel,45,66,.63f,Muted);
     const bool Tour=Pawn->Experience==EFlightExperience::GuidedTour;
-    Text(Tour?TEXT("GUIDED FLYOVER"):TEXT("FREE FLIGHT"),1040,34,.85f,White);
+    Text(Tour?TEXT("GUIDED FLYOVER"):Pawn->Gear.grounded?TEXT("GROUND OPERATIONS"):TEXT("FREE FLIGHT"),1040,34,.85f,White);
     Text(Pawn->PerformancePreset?TEXT("PERFORMANCE  /  720P"):TEXT("QUALITY  /  720P"),1040,58,.60f,Muted);
+    if(Pawn->Airfield && Pawn->Gear.grounded && !Tour) {
+        const auto& Field=*Pawn->Airfield;
+        Box(922,91,326,117,Panel);
+        Text(TEXT("EYW  /  GROUND"),934,99,.73f,White);
+        Text(TEXT("N UP"),1207,101,.52f,Muted);
+        const double Ratio=282./FMath::Max(1.,Field.EastThreshold.Y-Field.WestThreshold.Y);
+        auto Chart=[&](FVector2D NE) {
+            return FVector2D(944+(NE.Y-Field.WestThreshold.Y)*Ratio,136-(NE.X-Field.WestThreshold.X)*Ratio);
+        };
+        auto Stroke=[&](FVector2D A,FVector2D B,FLinearColor Color,float Width) {
+            DrawLine(Ox+A.X*Scale,Oy+A.Y*Scale,Ox+B.X*Scale,Oy+B.Y*Scale,Color,Width*Scale);
+        };
+        for(const auto& Way:Field.Taxiways)
+            for(int32 I=1; I<Way.Points.Num(); ++I) Stroke(Chart(Way.Points[I-1]),Chart(Way.Points[I]),Muted,1);
+        for(const auto& Apron:Field.Aprons)
+            for(int32 I=0; I<Apron.Points.Num(); ++I) Stroke(Chart(Apron.Points[I]),Chart(Apron.Points[(I+1)%Apron.Points.Num()]),Muted,1);
+        Stroke(Chart(Field.WestThreshold),Chart(Field.EastThreshold),White,3);
+        Text(TEXT("09"),936,119,.51f,Muted); Text(TEXT("27"),1220,119,.51f,Muted);
+        const FVector2D Stand=Chart(Field.ParkingStand);
+        Box(Stand.X-2,Stand.Y-2,4,4,Warm);
+        Text(TEXT("GA PARKING"),Stand.X-20,Stand.Y+6,.50f,Warm);
+        const FVector2D Here=Chart({-S.position.z,S.position.x});
+        const FVector2D Nose(-FMath::Sin(S.heading),-FMath::Cos(S.heading));
+        const FVector2D Wing(-Nose.Y,Nose.X);
+        Stroke(Here-Nose*3,Here+Nose*6,White,2);
+        Stroke(Here-Wing*4,Here+Wing*4,White,2);
+    }
     if(Pawn->CameraMode!=1) {
         Box(28,628,565,59,Panel);
         Text(FString::Printf(TEXT("%03.0f"),T.AirspeedKnots),44,640,1.65f,White); Text(TEXT("KTS"),103,656,.6f,Muted);
@@ -38,6 +66,23 @@ void AFlightHUD::DrawCoastalHUD(AFlightPawn* Pawn) {
     }
     Text(TEXT("C / Y  CAMERA    T / VIEW  TOUR    P / MENU  PAUSE"),797,665,.63f,White);
     if(Pawn->GetPlaceCount()>0) Text(TEXT("V / D-PAD RIGHT   EXPLORE KEY WEST"),797,639,.69f,Warm);
+    if(Pawn->Airfield && !Tour && !Pawn->ShowHelp) {
+        FString Hint;
+        if(Pawn->Gear.grounded) {
+            if(Pawn->ExitBlockedSeconds>0)
+                Hint=TEXT("Cabin exit blocked. Taxi into open space and stop.");
+            else if(AirportFlight::CanPark(S,Pawn->Gear))
+                Hint=TEXT("F / X   Step outside     |     Shift / RT   Add power to taxi");
+            else Hint=TEXT("A/D or left stick   Steer     |     Space / B   Brake     |     Pull back to rotate");
+            Hint+=FString::Printf(TEXT("     GA stand  %.0f m"),Pawn->Airfield->DistanceToStand(S.position));
+        } else if(Pawn->Gear.approachAssist) Hint=TEXT("Runway 27   |   Center the sticks for assisted landing. Hold Space / B to brake after touchdown.");
+        else {
+            const FVector2D ToField=(Pawn->Airfield->WestThreshold+Pawn->Airfield->EastThreshold)*.5-FVector2D(-S.position.z,S.position.x);
+            const int Bearing=(FMath::RoundToInt(FMath::RadiansToDegrees(FMath::Atan2(ToField.Y,ToField.X)))+360)%360;
+            Hint=FString::Printf(TEXT("EYW   %03d°   %.1f NM       |       F6 / D-pad up   Practice runway 27"),Bearing,ToField.Size()/1852.);
+        }
+        Box(28,591,740,29,Panel); Text(Hint,42,597,.69f,Warm);
+    }
     Text(TEXT("F2  HIDE HUD    H  CONTROLS    F3  PERFORMANCE"),30,699,.55f,Muted);
     if(Pawn->ShowPerformance) Text(FString::Printf(TEXT("%.0f FPS  /  %.1f ms  /  DX11"),1000.f/FMath::Max(Pawn->SmoothedFrameMs,.01f),Pawn->SmoothedFrameMs),990,699,.65f,Warm);
     if(Tour) {
@@ -73,6 +118,6 @@ void AFlightHUD::DrawCoastalHUD(AFlightPawn* Pawn) {
             : Scene->StartLabel;
         Text(Prompt,51,401,.95f,White);
         Text(Tour?FString(TEXT("T / VIEW     RETURN TO BRIEFING")):FString::Printf(TEXT("T / VIEW     GUIDED FLYOVER - %.0f SECONDS"),Scene->TourDuration),51,436,.83f,Warm);
-        Text(TEXT("STARTS AIRBORNE  /  ASSISTED FLIGHT"),51,470,.59f,Muted);
+        Text(Pawn->Airfield?TEXT("F6 / D-PAD UP    RESTART ON RUNWAY 27 FINAL"):TEXT("STARTS AIRBORNE  /  ASSISTED FLIGHT"),51,470,.59f,Muted);
     }
 }

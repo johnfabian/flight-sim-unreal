@@ -42,7 +42,9 @@ View (or T on the keyboard) starts the 30-second cockpit tour. Press A or Enter
 during the tour to take the controls. C changes camera. F2 hides the overlay.
 F4 switches the graphics preset. S/W control pitch, A/D bank, Q/E rudder,
 and Shift/Ctrl power. The game starts in a 1280 by 720 window.
-Press H for the controls and the current gamepad connection status.
+Press Xbox D-pad Down or keyboard H to open and close the controls screen.
+Both sets of bindings are shown. Keyboard and mouse work without a controller.
+Your aircraft or walker holds position while you read.
 
 The flight uses original models and mapped footprints. Roofs, vegetation and
 water appearance draw on aerial imagery. Street façades and some building

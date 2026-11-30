@@ -151,6 +151,28 @@ bool FAirportApronWalk::RunTest(const FString&)
         Button(EKeys::Gamepad_FaceButton_Left, IE_Released);
         if (!*Active) return;
         *Door = Pilot->GetActorLocation();
+        Button(EKeys::Gamepad_DPad_Down, IE_Pressed);
+    });
+    Stage([=,this]
+    {
+        TestTrue(TEXT("D-pad down opens the controls on foot"), Plane->ShowHelp && Walker());
+        Button(EKeys::Gamepad_DPad_Down, IE_Released);
+        Button(EKeys::F, IE_Pressed);
+        Button(EKeys::W, IE_Pressed);
+    });
+    Stage([=,this]
+    {
+        *Active = TestTrue(TEXT("Controls block walking and boarding at a cabin door"),
+            Plane->ShowHelp && Walker() && Walker()->GetActorLocation().Equals(*Door, 2.));
+        Button(EKeys::F, IE_Released);
+        Button(EKeys::W, IE_Released);
+        Button(EKeys::Gamepad_DPad_Down, IE_Pressed);
+    });
+    Stage([=,this]
+    {
+        *Active = TestTrue(TEXT("D-pad down returns to the same walking pilot"),
+            !Plane->ShowHelp && Walker() && !Walker()->IsWalkPaused() && Walker()->CanBoard());
+        Button(EKeys::Gamepad_DPad_Down, IE_Released);
         Button(EKeys::Gamepad_Special_Right, IE_Pressed);
     });
     Stage([=,this]
@@ -249,7 +271,7 @@ bool FAirportApronWalk::RunTest(const FString&)
         Axis(EKeys::Gamepad_LeftX, 0);
         Axis(EKeys::Gamepad_LeftY, 0);
         Axis(EKeys::Gamepad_RightX, 0);
-        for (const FKey Key : {EKeys::P, EKeys::F, EKeys::W, EKeys::Gamepad_FaceButton_Left, EKeys::Gamepad_FaceButton_Bottom,
+        for (const FKey Key : {EKeys::P, EKeys::F, EKeys::W, EKeys::Gamepad_DPad_Down, EKeys::Gamepad_FaceButton_Left, EKeys::Gamepad_FaceButton_Bottom,
             EKeys::Gamepad_Special_Left, EKeys::Gamepad_Special_Right}) Button(Key, IE_Released);
         if (auto* Pilot = Walker())
         {
@@ -257,6 +279,7 @@ bool FAirportApronWalk::RunTest(const FString&)
             Pilot->Destroy();
         }
         Plane->ShowHUD = OriginalHUD;
+        Plane->ShowHelp = false;
         Plane->StartAirportSession(true);
         return true;
     }));

@@ -174,10 +174,20 @@ void AFlightPawn::LeavePlaces() {
     PlaceIndex=INDEX_NONE;
     NotifyCameraCut();
 }
+bool AFlightPawn::HandleControlsScreen(APlayerController& Player, bool Walking) {
+    if(Player.WasInputKeyJustPressed(EKeys::H) || Player.WasInputKeyJustPressed(EKeys::Gamepad_DPad_Down)
+        || (Walking && Player.WasInputKeyJustPressed(EKeys::Gamepad_DPad_Up))) {
+        ShowHelp=!ShowHelp;
+        return true;
+    }
+    return ShowHelp;
+}
+
 void AFlightPawn::Tick(float Dt) {
     Super::Tick(Dt);
     SmoothedFrameMs=FMath::Lerp(SmoothedFrameMs,Dt*1000.f,1-FMath::Exp(-Dt*2));
     auto* PC=Cast<APlayerController>(GetController()); if(!PC) return;
+    if(HandleControlsScreen(*PC)) return;
     using FlightSim::Status;
     auto Press=[&](FKey K) { return PC->WasInputKeyJustPressed(K); };
     auto Down=[&](FKey K) { return PC->IsInputKeyDown(K); };
@@ -205,7 +215,6 @@ void AFlightPawn::Tick(float Dt) {
     if(Press(EKeys::R)) ResetFlight(Flight.freeFlight);
     if(Press(EKeys::One)) ResetFlight(false);
     if(Press(EKeys::Two)) ResetFlight(true);
-    if(Press(EKeys::H)) ShowHelp=!ShowHelp;
     if(CoastalScene && (Press(EKeys::T) || Press(EKeys::Gamepad_Special_Left))) ToggleGuidedTour();
     const bool CenterCamera=Press(EKeys::Gamepad_RightThumbstick);
     if(ChangeCamera) CameraMode=(CameraMode+1)%3;

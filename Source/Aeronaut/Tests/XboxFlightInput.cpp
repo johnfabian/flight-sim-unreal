@@ -8,11 +8,14 @@
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "GenericPlatform/GenericPlatformInputDeviceMapper.h"
+#include "HAL/FileManager.h"
 #include "InputKeyEventArgs.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
+#include "Misc/Paths.h"
 #include "Tests/AutomationCommon.h"
+#include "UnrealClient.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FXboxFlightInputTest, "Aeronaut.Input.XboxFlight",
     EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter)
@@ -60,15 +63,66 @@ bool FXboxFlightInputTest::RunTest(const FString&) {
     Pawn->CameraMode=0;
     Pawn->ResetFlight(true);
     const double InitialPower=Pawn->Flight.throttle;
+    auto PowerBeforeTrigger=MakeShared<double>(InitialPower);
     auto ChaseYaw=MakeShared<double>(0.);
     auto HeldCockpitRotation=MakeShared<FRotator>(FRotator::ZeroRotator);
     auto RelativeYaw=[Camera](const AFlightPawn& Player) {
         return FMath::FindDeltaAngleDegrees(Player.GetActorRotation().Yaw,Camera->GetComponentRotation().Yaw);
     };
-    Button(EKeys::Gamepad_FaceButton_Bottom,IE_Pressed);
+    const bool OriginalHUD=Pawn->ShowHUD;
+    FString ControlsEvidence;
+    FParse::Value(FCommandLine::Get(),TEXT("ControlsEvidence="),ControlsEvidence);
+    Pawn->ShowHUD=false;
+    Button(EKeys::Gamepad_DPad_Down,IE_Pressed);
+    Stage([=,this](AFlightPawn& Player) {
+        TestTrue(TEXT("D-pad down opens controls at the briefing with the HUD hidden"),Player.ShowHelp && !Player.ShowHUD);
+        Button(EKeys::Gamepad_DPad_Down,IE_Released);
+        Button(EKeys::Gamepad_FaceButton_Bottom,IE_Pressed);
+        if(!ControlsEvidence.IsEmpty()) {
+            IFileManager::Get().MakeDirectory(*FPaths::GetPath(ControlsEvidence),true);
+            FScreenshotRequest::RequestScreenshot(ControlsEvidence,false,false);
+        }
+    });
+    Stage([=,this](AFlightPawn& Player) {
+        TestTrue(TEXT("The controls screen consumes A at the briefing"),
+            Player.ShowHelp && Player.Flight.status==FlightSim::Status::Briefing);
+        Button(EKeys::Gamepad_FaceButton_Bottom,IE_Released);
+        Button(EKeys::Gamepad_DPad_Down,IE_Pressed);
+    });
+    Stage([=,this](AFlightPawn& Player) {
+        TestTrue(TEXT("D-pad down closes the controls and preserves the hidden HUD"),!Player.ShowHelp && !Player.ShowHUD);
+        Player.ShowHUD=OriginalHUD;
+        Button(EKeys::Gamepad_DPad_Down,IE_Released);
+        Button(EKeys::Gamepad_FaceButton_Bottom,IE_Pressed);
+    });
     Stage([=,this](AFlightPawn& Player) {
         TestTrue(TEXT("Xbox A starts flying from the briefing"),Player.Flight.status==FlightSim::Status::Flying);
         Button(EKeys::Gamepad_FaceButton_Bottom,IE_Released);
+        Button(EKeys::H,IE_Pressed);
+    });
+    auto HeldDistance=MakeShared<double>(0.);
+    Stage([=,this](AFlightPawn& Player) {
+        TestTrue(TEXT("Keyboard H opens the same controls during flight"),Player.ShowHelp);
+        *HeldDistance=Player.Flight.distance;
+        Button(EKeys::H,IE_Released);
+        Axis(EKeys::Gamepad_RightTriggerAxis,1.f);
+        Button(EKeys::Gamepad_FaceButton_Top,IE_Pressed);
+    });
+    Stage([=,this](AFlightPawn& Player) {
+        TestTrue(TEXT("The controls screen holds flight, throttle and camera"),
+            Player.Flight.distance==*HeldDistance && Player.Flight.throttle==InitialPower && Player.CameraMode==0);
+        Axis(EKeys::Gamepad_RightTriggerAxis,0);
+        Button(EKeys::Gamepad_FaceButton_Top,IE_Released);
+        Button(EKeys::H,IE_Pressed);
+    });
+    Stage([=,this](AFlightPawn& Player) {
+        TestTrue(TEXT("H alone closes controls and resumes flight"),!Player.ShowHelp && Player.Flight.distance>*HeldDistance);
+        Button(EKeys::H,IE_Released);
+        Button(EKeys::LeftShift,IE_Pressed);
+    });
+    Stage([=,this](AFlightPawn& Player) {
+        TestTrue(TEXT("Keyboard power works after closing controls with H"),Player.Flight.throttle>InitialPower);
+        Button(EKeys::LeftShift,IE_Released);
         *ChaseYaw=RelativeYaw(Player);
         Axis(EKeys::Gamepad_RightX,.9f);
     });
@@ -81,6 +135,7 @@ bool FXboxFlightInputTest::RunTest(const FString&) {
     Stage([=,this](AFlightPawn& Player) {
         TestTrue(TEXT("Clicking the right stick restores the chase framing"),FMath::Abs(RelativeYaw(Player)-*ChaseYaw)<.1);
         Button(EKeys::Gamepad_RightThumbstick,IE_Released);
+        *PowerBeforeTrigger=Player.Flight.throttle;
         // 34% stick deflection fell completely inside the previous stacked dead zones.
         Axis(EKeys::Gamepad_LeftX,.34f);
         Axis(EKeys::Gamepad_LeftY,-.8f);
@@ -90,7 +145,7 @@ bool FXboxFlightInputTest::RunTest(const FString&) {
     Stage([=,this](AFlightPawn& Player) {
         TestTrue(TEXT("A small rightward deflection of the left stick banks right"),Player.Flight.roll<0);
         TestTrue(TEXT("Pulling back pitches the nose up"),Player.Flight.pitch>0);
-        TestTrue(TEXT("Right trigger increases power"),Player.Flight.throttle>InitialPower);
+        TestTrue(TEXT("Right trigger increases power"),Player.Flight.throttle>*PowerBeforeTrigger);
         TestEqual(TEXT("Xbox Y cycles from chase to cockpit"),Player.CameraMode,1);
         Axis(EKeys::Gamepad_LeftX,0);
         Axis(EKeys::Gamepad_LeftY,0);
@@ -139,6 +194,16 @@ bool FXboxFlightInputTest::RunTest(const FString&) {
         TestTrue(TEXT("Xbox Menu pauses the tour"),Player.Flight.status==FlightSim::Status::Paused);
         *BeforeTakeover=Player.Flight;
         Button(EKeys::Gamepad_Special_Right,IE_Released);
+        Button(EKeys::Gamepad_DPad_Down,IE_Pressed);
+    });
+    Stage([=,this](AFlightPawn& Player) {
+        TestTrue(TEXT("Controls can open over a paused tour"),Player.ShowHelp);
+        Button(EKeys::Gamepad_DPad_Down,IE_Released);
+        Button(EKeys::H,IE_Pressed);
+    });
+    Stage([=,this](AFlightPawn& Player) {
+        TestTrue(TEXT("Closing controls leaves a paused tour paused"),!Player.ShowHelp && Player.Flight.status==FlightSim::Status::Paused);
+        Button(EKeys::H,IE_Released);
         Button(EKeys::Gamepad_FaceButton_Bottom,IE_Pressed);
     });
     Stage([=,this](AFlightPawn& Player) {
@@ -168,6 +233,21 @@ bool FXboxFlightInputTest::RunTest(const FString&) {
             *HeldTime=Player.TourTime;
             *HeldPosition=Player.GetActorLocation();
             Button(EKeys::Gamepad_DPad_Right,IE_Released);
+            Button(EKeys::Gamepad_DPad_Down,IE_Pressed);
+        });
+        Stage([=,this](AFlightPawn& Player) {
+            TestTrue(TEXT("Controls open inside the named-place viewer"),Player.ShowHelp);
+            Button(EKeys::Gamepad_DPad_Down,IE_Released);
+            Button(EKeys::Gamepad_DPad_Left,IE_Pressed);
+        });
+        Stage([=,this](AFlightPawn& Player) {
+            TestEqual(TEXT("Controls consume landmark navigation"),Player.GetPlaceIndex(),0);
+            Button(EKeys::Gamepad_DPad_Left,IE_Released);
+            Button(EKeys::Gamepad_DPad_Down,IE_Pressed);
+        });
+        Stage([=,this](AFlightPawn& Player) {
+            TestTrue(TEXT("Closing controls restores the current place"),!Player.ShowHelp && Player.GetPlaceIndex()==0);
+            Button(EKeys::Gamepad_DPad_Down,IE_Released);
             Button(EKeys::Gamepad_DPad_Left,IE_Pressed);
         });
         Stage([=,this](AFlightPawn& Player) {

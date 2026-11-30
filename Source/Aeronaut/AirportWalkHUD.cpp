@@ -25,9 +25,10 @@ void AFlightHUD::DrawAirportWalkHUD(AAirportWalker* Walker)
 
     if (bPaused)
     {
-        Box(30, 294, 322, 82, Panel);
+        Box(30, 294, 322, 105, Panel);
         Text(TEXT("On foot  /  Paused"), 47, 304, 1.10f, White);
         Text(TEXT("P / Xbox Menu   Resume"), 48, 343, .75f, Gold);
+        Text(TEXT("D-pad Down / H   Controls"), 48, 369, .74f, Muted);
         return;
     }
     const bool bAtDoor = Walker->CanBoard();
@@ -43,16 +44,5 @@ void AFlightHUD::DrawAirportWalkHUD(AAirportWalker* Walker)
         Text(FString::Printf(TEXT("Parked aircraft    %.0f m    %03d°"), Walker->DistanceToAircraftMeters(), Degrees),
             47, 639, .91f, White);
     }
-    Text(TEXT("WASD / Left stick   Walk     H / D-pad up   Controls"), 47, 668, .60f, Muted);
-
-    if (Walker->IsHelpShown())
-    {
-        Box(30, 460, 370, 139, Panel);
-        Text(TEXT("WALKING CONTROLS"), 47, 471, .65f, Gold);
-        Text(TEXT("Mouse / Right stick       Look around"), 47, 492, .71f, White);
-        Text(TEXT("F / Xbox X                     Board at a cabin door"), 47, 513, .71f, White);
-        Text(TEXT("R / Xbox View               Return beside aircraft"), 47, 534, .71f, White);
-        Text(TEXT("P / Xbox Menu              Pause or resume"), 47, 555, .71f, White);
-        Text(TEXT("F2                                  Hide HUD"), 47, 576, .71f, White);
-    }
+    Text(TEXT("D-pad Down / H   Controls"), 47, 668, .75f, Muted);
 }
